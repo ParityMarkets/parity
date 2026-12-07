@@ -144,9 +144,39 @@ export const pools = {
   },
 };
 
-const ALL = [core, pools];
+export const liquidity = {
+  name: "add and remove liquidity through the PositionManager (parity-sdk buildMint, buildRemove)",
+  async run(ctx) {
+    const b = ctx.w.bob;
+    const key = sdk.parityKey(T.NVDA, T.USDG, ctx.env.PARITY_HOOK);
+    const [sqrt, tick] = ctx.cast("call", sdk.UNISWAP.stateView, "getSlot0(bytes32)(uint160,int24,uint24,uint24)", ctx.pools.NVDA, "--rpc-url", ctx.RPC).split("\n").map((x) => x.split(" ")[0]);
+    const r = sdk.rangeFor(Number(tick), 10, "10");
+    const stockIs0 = key.currency0.toLowerCase() === T.NVDA.toLowerCase();
+    const nvdaAmt = 2n * 10n ** 18n;
+    const usdgAmt = sdk.pairedAmount(BigInt(sqrt), r.tickLower, r.tickUpper, nvdaAmt, stockIs0);
+    for (const t of [T.NVDA, T.USDG]) {
+      send(ctx, b, t, "approve(address,uint256)", T.PERMIT2, "0x" + "f".repeat(64));
+      send(ctx, b, T.PERMIT2, "approve(address,address,uint160,uint48)", t, sdk.UNISWAP.positionManager, MAX, "281474976710655");
+    }
+    const nextId = BigInt(ctx.cast("call", sdk.UNISWAP.positionManager, "nextTokenId()(uint256)", "--rpc-url", ctx.RPC).split(" ")[0]);
+    const before = bal(ctx, T.USDG, b.address);
+    const mint = sdk.buildMint({ key, sqrtPriceX96: BigInt(sqrt), tickLower: r.tickLower, tickUpper: r.tickUpper, amount0: stockIs0 ? nvdaAmt : usdgAmt, amount1: stockIs0 ? usdgAmt : nvdaAmt, recipient: b.address, deadline: 2n ** 40n });
+    sendData(ctx, b, mint.to, mint.data);
+    const owner = ctx.cast("call", sdk.UNISWAP.positionManager, "ownerOf(uint256)(address)", nextId.toString(), "--rpc-url", ctx.RPC);
+    check(ctx, "position minted in NVDA/USDG", owner.toLowerCase() === b.address.toLowerCase(), `token ${nextId}, ${sdk.formatFixed(before - bal(ctx, T.USDG, b.address), 6)} USDG + 2 NVDA, ticks ${r.tickLower}..${r.tickUpper}`);
+    ctx.positionId = nextId;
+    const liq = BigInt(ctx.cast("call", sdk.UNISWAP.positionManager, "getPositionLiquidity(uint256)(uint128)", nextId.toString(), "--rpc-url", ctx.RPC).split(" ")[0]);
+    const half = sdk.buildRemove({ key, tokenId: nextId, liquidity: liq / 2n, all: false, amount0Min: 0n, amount1Min: 0n, recipient: b.address, deadline: 2n ** 40n });
+    const mid = bal(ctx, T.USDG, b.address);
+    sendData(ctx, b, half.to, half.data);
+    check(ctx, "half the position removed", bal(ctx, T.USDG, b.address) > mid);
+  },
+};
+
+const ALL = [core, pools, liquidity];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
+  if (which === "liquidity") return [core, pools, liquidity];
   return ALL;
 }
