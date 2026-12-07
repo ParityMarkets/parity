@@ -8,7 +8,7 @@ solc = "0.8.26"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 2000
-via_ir = false
+via_ir = true
 bytecode_hash = "none"
 # fork tests read the calendar and fee vectors written by the SDK; scripts write address files
 fs_permissions = [{ access = "read", path = "./script" }, { access = "read", path = "./test/vectors" }, { access = "read-write", path = "./broadcast" }]

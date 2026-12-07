@@ -22,6 +22,12 @@ export function gapPipsX96(price: bigint, ref: bigint): number {
   return Number((diff * PIPS_N) / ref);
 }
 
+/** The gap in the stock's own price (quote per stock), whichever side of the pool the stock is on, exactly as
+ *  ParityHook._gap: when the stock is token1 the raw price is the inverse, so |ref - pool| / pool. */
+export function stockGapPips(poolX96: bigint, refX96: bigint, stockIs0: boolean): number {
+  return stockIs0 ? gapPipsX96(poolX96, refX96) : gapPipsX96(refX96, poolX96);
+}
+
 /** A decimal string of `value / 10^decimals`, exact. */
 export function formatFixed(value: bigint, decimals: number): string {
   const neg = value < 0n;

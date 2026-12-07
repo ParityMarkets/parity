@@ -10,7 +10,7 @@ import {
   closedSince,
   computeFee,
   formatFixed,
-  gapPipsX96,
+  stockGapPips,
   getAmountsForLiquidity,
   humanPrice,
   isToward,
@@ -68,7 +68,7 @@ export function poolRow(p: PoolDbRow, live: PoolLive | null, readings: Map<strin
   const since = closedSince(now);
   const ref = sR && qR ? referenceFor(sR, qR, stockIs0, now) : null;
   const poolX96 = live ? sqrtToPriceX96(live.sqrtPriceX96) : null;
-  const gap = ref && ref.priceX96 > 0n && poolX96 !== null ? gapPipsX96(poolX96, ref.priceX96) : null;
+  const gap = ref && ref.priceX96 > 0n && poolX96 !== null && poolX96 > 0n ? stockGapPips(poolX96, ref.priceX96, stockIs0) : null;
   const sym = sA?.symbol ?? "";
   const isEarnings = earnings.some((e) => e.symbol === sym && e.start <= now && now < e.end);
   const paused = halted || !!(sR && (sR.oraclePaused || sR.paused));
