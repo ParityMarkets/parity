@@ -255,12 +255,74 @@ export const token = {
   },
 };
 
-const ALL = [core, pools, liquidity, vaults, token];
+export const votes = {
+  name: "lock, vote, epoch flip, voter fees and bribes claimed",
+  async run(ctx) {
+    const e = ctx.env;
+    const d = ctx.w.deployer;
+    const { alice, bob, carol } = ctx.w;
+    // the token the lock takes: the launched stand-in when the token stage ran, else a fixed-supply stand-in
+    let tok = ctx.tokenEnv ? call(ctx, ctx.tokenEnv.PARITY_BURN_POT, "token()(address)") : null;
+    if (tok) {
+      const buyer = ctx.w.buyer;
+      const held = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", buyer.address));
+      for (const w of [alice, bob]) send(ctx, buyer, tok, "transfer(address,uint256)", w.address, (held / 3n).toString());
+    } else {
+      const out = ctx.sh("forge", ["create", "test/mocks/Mocks.sol:MockFixedToken", "--rpc-url", ctx.RPC, "--private-key", d.key, "--broadcast", "--constructor-args", alice.address, "1000000000000000000000000"]);
+      tok = out.match(/Deployed to: (0x[0-9a-fA-F]{40})/)[1];
+      send(ctx, alice, tok, "transfer(address,uint256)", bob.address, "300000000000000000000000");
+    }
+    const set = ctx.sh("bash", ["deploy/set-lock-token.sh", d.address, e.PARITY_LOCK, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: d.key });
+    process.stdout.write(set.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    check(ctx, "lock takes the Parity token", call(ctx, e.PARITY_LOCK, "token()(address)").toLowerCase() === tok.toLowerCase());
+    const aAmt = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", alice.address)) / 2n;
+    const bAmt = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", bob.address)) / 2n;
+    for (const [w, amt, weeks] of [[alice, aAmt, "52"], [bob, bAmt, "4"]]) {
+      send(ctx, w, tok, "approve(address,uint256)", e.PARITY_LOCK, amt.toString());
+      send(ctx, w, e.PARITY_LOCK, "createLock(uint256,uint256)", amt.toString(), weeks);
+    }
+    const pa = BigInt(call(ctx, e.PARITY_LOCK, "powerOf(address)(uint256)", alice.address));
+    const pb = BigInt(call(ctx, e.PARITY_LOCK, "powerOf(address)(uint256)", bob.address));
+    check(ctx, "locks give decaying power", pa > 0n && pb > 0n && pb < bAmt, `alice ${pa}, bob ${pb}`);
+    for (const w of [alice, bob]) send(ctx, w, e.PARITY_VOTER, "vote(bytes32[],uint256[])", `[${ctx.pools.NVDA}]`, "[1]");
+    const epoch = BigInt(call(ctx, e.PARITY_VOTER, "epochNow()(uint256)"));
+    check(ctx, "votes recorded on NVDA/USDG", BigInt(call(ctx, e.PARITY_VOTER, "totalVotes(uint256,bytes32)(uint256)", epoch.toString(), ctx.pools.NVDA)) === BigInt(call(ctx, e.PARITY_VOTER, "votes(uint256,bytes32,address)(uint256)", epoch.toString(), ctx.pools.NVDA, alice.address)) + BigInt(call(ctx, e.PARITY_VOTER, "votes(uint256,bytes32,address)(uint256)", epoch.toString(), ctx.pools.NVDA, bob.address)));
+    // carol bribes the pool's voters with USDG
+    fund(ctx, carol.address, T.USDG, 1_000n * 10n ** 6n);
+    send(ctx, carol, T.USDG, "approve(address,uint256)", e.PARITY_BRIBES, "100000000");
+    send(ctx, carol, e.PARITY_BRIBES, "bribe(bytes32,address,uint256,uint256)", ctx.pools.NVDA, T.USDG, "100000000", epoch.toString());
+    // trading through the router pays the voter share into the distributor
+    approveRouter(ctx, carol, T.USDG);
+    for (let i = 0; i < 3; i++) {
+      urSwap(ctx, carol, { stock: T.NVDA, sell: T.USDG, amountIn: 200n * 10n ** 6n, hopFloor: ctx.hopFloor ?? true });
+    }
+    const feeUsdg = BigInt(call(ctx, e.PARITY_DISTRIBUTOR, "fees(uint256,bytes32,address)(uint256)", epoch.toString(), ctx.pools.NVDA, T.NVDA));
+    check(ctx, "voter share of real swap fees credited to the epoch", feeUsdg > 0n, `${feeUsdg} raw NVDA`);
+    // the epoch flips
+    const toNext = Number((epoch + 1n) * 604800n) - Number(ctx.cast("block", "latest", "--field", "timestamp", "--rpc-url", ctx.RPC)) + 5;
+    ctx.rpc("evm_increaseTime", ["0x" + toNext.toString(16)]);
+    ctx.rpc("anvil_mine", ["0x1"]);
+    check(ctx, "epoch flipped", BigInt(call(ctx, e.PARITY_VOTER, "epochNow()(uint256)")) === epoch + 1n);
+    const n0 = bal(ctx, T.NVDA, alice.address);
+    const u0 = bal(ctx, T.USDG, alice.address);
+    send(ctx, alice, e.PARITY_DISTRIBUTOR, "claim(uint256,bytes32,address[])", epoch.toString(), ctx.pools.NVDA, `[${T.NVDA},${T.USDG}]`);
+    send(ctx, alice, e.PARITY_BRIBES, "claim(uint256,bytes32,address[])", epoch.toString(), ctx.pools.NVDA, `[${T.USDG}]`);
+    const gotFees = bal(ctx, T.NVDA, alice.address) - n0;
+    const gotBribe = bal(ctx, T.USDG, alice.address) - u0;
+    const share = (feeUsdg * BigInt(call(ctx, e.PARITY_VOTER, "votes(uint256,bytes32,address)(uint256)", epoch.toString(), ctx.pools.NVDA, alice.address))) / BigInt(call(ctx, e.PARITY_VOTER, "totalVotes(uint256,bytes32)(uint256)", epoch.toString(), ctx.pools.NVDA));
+    check(ctx, "alice claimed her share of the voter fees", gotFees === share, `${gotFees} raw NVDA`);
+    check(ctx, "alice claimed her share of the bribe", gotBribe > 0n && gotBribe < 100_000_000n, `${sdk.formatFixed(gotBribe, 6)} USDG of 100`);
+    ctx.epochVoted = epoch;
+  },
+};
+
+const ALL = [core, pools, liquidity, vaults, token, votes];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
   if (which === "liquidity") return [core, pools, liquidity];
   if (which === "vaults") return [core, pools, vaults];
   if (which === "token") return [core, token];
+  if (which === "votes") return [core, pools, token, votes];
   return ALL;
 }
