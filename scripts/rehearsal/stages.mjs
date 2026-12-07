@@ -173,10 +173,38 @@ export const liquidity = {
   },
 };
 
-const ALL = [core, pools, liquidity];
+export const vaults = {
+  name: "managed vaults (deploy/vaults.sh), deposit and withdraw",
+  async run(ctx) {
+    const d = ctx.w.deployer;
+    const out = ctx.sh("bash", ["deploy/vaults.sh", d.address, ctx.env.PARITY_HOOK, ctx.env.PARITY_TIMELOCK, ctx.w.guardian.address, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: d.key, NAME: "rehearsal" });
+    process.stdout.write(out.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    ctx.env = envFile(join(ctx.CONTRACTS, "broadcast", "rehearsal.env"));
+    const [vn] = ctx.env.PARITY_VAULTS.split(",");
+    ctx.vault = vn;
+    check(ctx, "vault owned by the timelock", call(ctx, vn, "owner()(address)").toLowerCase() === ctx.env.PARITY_TIMELOCK.toLowerCase());
+    const c = ctx.w.carol;
+    fund(ctx, c.address, T.USDG, 20_000n * 10n ** 6n);
+    fund(ctx, c.address, T.NVDA, 60n * 10n ** 18n);
+    send(ctx, c, T.USDG, "approve(address,uint256)", vn, "0x" + "f".repeat(64));
+    send(ctx, c, T.NVDA, "approve(address,uint256)", vn, "0x" + "f".repeat(64));
+    const stockIs0 = T.NVDA.toLowerCase() < T.USDG.toLowerCase();
+    const [a0, a1] = stockIs0 ? [50n * 10n ** 18n, 6_500n * 10n ** 6n] : [6_500n * 10n ** 6n, 50n * 10n ** 18n];
+    send(ctx, c, vn, "deposit(uint256,uint256,uint256)", a0.toString(), a1.toString(), "1");
+    const shares = BigInt(call(ctx, vn, "balanceOf(address)(uint256)", c.address));
+    check(ctx, "first deposit opens the vault's range around the real price", shares > 0n && BigInt(call(ctx, vn, "liquidity()(uint128)")) > 0n, `shares ${shares}, ticks ${call(ctx, vn, "tickLower()(int24)")}..${call(ctx, vn, "tickUpper()(int24)")}`);
+    check(ctx, "vault centred, no rebalance needed", call(ctx, vn, "needsRebalance()(bool)") === "false");
+    const before = bal(ctx, T.USDG, c.address);
+    send(ctx, c, vn, "withdraw(uint256,uint256,uint256,address)", (shares / 2n).toString(), "0", "0", c.address);
+    check(ctx, "half withdrawn in kind", bal(ctx, T.USDG, c.address) > before);
+  },
+};
+
+const ALL = [core, pools, liquidity, vaults];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
   if (which === "liquidity") return [core, pools, liquidity];
+  if (which === "vaults") return [core, pools, vaults];
   return ALL;
 }

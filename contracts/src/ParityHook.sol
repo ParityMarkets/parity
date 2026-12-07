@@ -342,6 +342,14 @@ contract ParityHook is IHooks, ParityAuth {
         q = _quoteView(id, p, zeroForOne, amountSpecified, limit, trader, trader);
     }
 
+    /// @notice The pool's reference price (raw token1 per token0, Q96) and whether it cannot be trusted right now.
+    ///         Managed vaults centre their range on it.
+    function referencePrice(PoolId id) external view returns (uint256 refX96, bool fault) {
+        PoolInfo memory p = pools[id];
+        if (p.stock == address(0)) revert UnknownPool();
+        (refX96,,, fault) = _reference(p);
+    }
+
     function _quoteView(
         PoolId id,
         PoolInfo storage p,

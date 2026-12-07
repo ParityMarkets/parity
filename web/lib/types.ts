@@ -120,6 +120,22 @@ export interface Contracts {
   burnPot: string | null;
 }
 
+export interface VaultInfo {
+  vault: string;
+  poolId: string;
+  pair: string;
+  symbol: string;
+  totalSupply: string;
+  amountStock: string;
+  amountQuote: string;
+  valueUsd: string | null;
+  tickLower: number;
+  tickUpper: number;
+  needsRebalance: boolean;
+  lastRebalance: number;
+  depositsPaused: boolean;
+}
+
 export interface EngineState {
   updatedAt: number;
   chainBlock: number | null;
@@ -131,6 +147,7 @@ export interface EngineState {
   epoch: EpochInfo | null;
   contracts: Contracts;
   stats: { volume24hUsd: string; fees24hUsd: string; gapFees24hUsd: string; swaps24h: number; tvlUsd: string };
+  vaults?: VaultInfo[];
 }
 
 /** GET /api/account/:address */

@@ -12,6 +12,7 @@ import { startApi, Stream, type Handler } from "./api/server.js";
 import { loadEarnings, refreshFromNasdaq, windowFor } from "./earnings.js";
 import { scanTokens, lookalikes } from "./registry/scanner.js";
 import { accountView, type AccountPart } from "./account.js";
+import { Vaults } from "./vaults.js";
 
 export interface Keeper {
   name: string;
@@ -32,6 +33,7 @@ export class Engine {
   extraState: (() => Record<string, unknown>)[] = [];
   accountParts: AccountPart[] = [];
   server: Server | null = null;
+  vaults: Vaults;
   startedAt = Math.floor(Date.now() / 1000);
   lastIndexedAt: number | null = null;
   private timers: NodeJS.Timeout[] = [];
@@ -56,6 +58,9 @@ export class Engine {
       },
     });
     this.live = new LiveState(this.db, this.client, this.cfg, () => this.earnings(), (t) => this.stream.send("tick", t), () => Object.assign({}, ...this.extraState.map((f) => f())));
+    this.vaults = new Vaults(this.client, this.cfg.contracts.vaults, this.live);
+    this.accountParts.push(this.vaults.accountPart);
+    this.extraState.push(() => ({ vaults: this.vaults.list }));
   }
 
   earnings() {
@@ -92,6 +97,7 @@ export class Engine {
       [/^\/api\/clock$/, () => readClock(Math.floor(Date.now() / 1000), this.earnings())],
       [/^\/api\/assets$/, () => this.live.assetsJson()],
       [/^\/api\/lookalikes$/, () => lookalikes(this.db, 200)],
+      [/^\/api\/vaults$/, () => this.vaults.list],
       [/^\/api\/pools$/, () => this.live.rows],
       [/^\/api\/tape$/, () => ({ ticks: (this.db.prepare("SELECT t.ts, t.pool_id AS poolId, t.session, t.gap AS gapPips, t.fee_buy AS feeBuy, t.fee_sell AS feeSell FROM ticks t ORDER BY t.ts DESC LIMIT 100").all() as { poolId: string }[]).reverse().map((t) => ({ ...t, pair: this.pairOf(t.poolId) })) })],
       [new RegExp(`^/api/pools/${id}$`), (_r, _u, m) => this.pool(m[1]!.toLowerCase())],
@@ -128,6 +134,7 @@ export class Engine {
   async refreshOnce() {
     try {
       await this.live.refresh();
+      await this.vaults.refresh();
       this.live.lastError = null;
       this.stream.send("state", { updatedAt: this.live.updatedAt });
     } catch (e) {
@@ -158,6 +165,8 @@ export class Engine {
     try {
       const r = await k.run();
       if (r) this.db.prepare("INSERT INTO keeper_runs (name, at, ok, detail, tx) VALUES (?,?,?,?,?)").run(k.name, at, 1, r.detail, r.tx ?? null);
+      // a week of history per keeper is plenty for the status page
+      this.db.prepare("DELETE FROM keeper_runs WHERE name = ? AND at < ?").run(k.name, at - 7 * 86400);
     } catch (e) {
       this.db.prepare("INSERT INTO keeper_runs (name, at, ok, detail) VALUES (?,?,?,?)").run(k.name, at, 0, describeRpcError(e));
     }
