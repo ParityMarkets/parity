@@ -11,7 +11,7 @@ import { reSub, reWhole, reSplit } from "../../scripts/forbidden.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 3190 + Math.floor(Math.random() * 300);
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const SITE_URL = `http://127.0.0.1:${PORT}`;
 let stub;
 let site;
 
@@ -31,7 +31,7 @@ before(async () => {
   stub = await startStub(0);
   if (process.env.SMOKE_SKIP_BUILD !== "1") execFileSync("npx", ["next", "build"], { cwd: WEB, stdio: "ignore", env: { ...process.env, ENGINE_URL: `http://127.0.0.1:${stub.port}` } });
   site = spawn("npx", ["next", "start", "-p", String(PORT)], { cwd: WEB, env: { ...process.env, ENGINE_URL: `http://127.0.0.1:${stub.port}` }, stdio: "ignore", detached: true });
-  await waitFor(BASE_URL + "/");
+  await waitFor(SITE_URL + "/");
 });
 
 after(() => {
@@ -43,7 +43,7 @@ after(() => {
 });
 
 const get = async (p) => {
-  const r = await fetch(BASE_URL + p, { redirect: "manual" });
+  const r = await fetch(SITE_URL + p, { redirect: "manual" });
   return { status: r.status, html: await r.text(), type: r.headers.get("content-type") || "" };
 };
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
@@ -75,13 +75,13 @@ test("every page renders with the chrome, no em dashes and no forbidden words", 
 });
 
 test("the OG card is a 1200x630 PNG and the icons exist", async () => {
-  const r = await fetch(BASE_URL + "/og.png");
+  const r = await fetch(SITE_URL + "/og.png");
   assert.equal(r.status, 200);
   const b = Buffer.from(await r.arrayBuffer());
   assert.equal(b.subarray(1, 4).toString(), "PNG");
   assert.equal(b.readUInt32BE(16), 1200);
   assert.equal(b.readUInt32BE(20), 630);
-  for (const f of ["/favicon.ico", "/icon.svg", "/apple-touch-icon.png", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"]) assert.equal((await fetch(BASE_URL + f)).status, 200, f);
+  for (const f of ["/favicon.ico", "/icon.svg", "/apple-touch-icon.png", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"]) assert.equal((await fetch(SITE_URL + f)).status, 200, f);
   const { html } = await get("/");
   assert.match(html, /property="og:image"[^>]*og\.png/);
 });
@@ -101,11 +101,11 @@ test("pages are light enough for a phone", async () => {
 });
 
 test("the engine proxy passes only read-only paths", async () => {
-  const ok = await fetch(BASE_URL + "/api/engine/state");
+  const ok = await fetch(SITE_URL + "/api/engine/state");
   assert.equal(ok.status, 200);
   const j = await ok.json();
   assert.equal(j.pools.length, 1);
-  assert.equal((await fetch(BASE_URL + "/api/engine/state", { method: "POST" })).status, 405);
+  assert.equal((await fetch(SITE_URL + "/api/engine/state", { method: "POST" })).status, 405);
 });
 
 test("the phone menu and theme pre-paint script are present", async () => {
