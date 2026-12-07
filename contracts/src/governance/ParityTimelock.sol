@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
+interface IAcceptOwnership {
+    function acceptOwnership() external;
+}
+
 /// @title ParityTimelock
 /// @notice Owns every Parity protocol contract. The admin queues a call with an eta at least `delay` in the future;
 ///         after the eta, and before it expires, the admin executes it. Anyone can read what is queued and when it
@@ -23,6 +27,7 @@ contract ParityTimelock {
     event DelaySet(uint256 delay);
     event AdminProposed(address indexed admin);
     event AdminSet(address indexed admin);
+    event OwnershipAccepted(address indexed target);
 
     error NotAdmin();
     error NotSelf();
@@ -92,6 +97,15 @@ contract ParityTimelock {
         (ok, result) = target.call{value: value}(data);
         if (!ok) revert CallFailed(result);
         emit Executed(id, target, value, data);
+    }
+
+    /// @notice The admin accepts ownership of contracts that were handed to this timelock, without waiting: taking
+    ///         ownership can only put a contract under the delay, never take it out from under it.
+    function acceptOwnershipOf(address[] calldata targets) external onlyAdmin {
+        for (uint256 i; i < targets.length; i++) {
+            IAcceptOwnership(targets[i]).acceptOwnership();
+            emit OwnershipAccepted(targets[i]);
+        }
     }
 
     /// @notice Only through a queued call.
