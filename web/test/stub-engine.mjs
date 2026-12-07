@@ -56,6 +56,7 @@ export function startStub(port = 0) {
       res.end(JSON.stringify(body));
     };
     if (url.pathname === "/api/state") return json(STATE);
+    if (url.pathname === "/api/status") return json({ ok: true, engine: { startedAt: NOW - 3600, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW - 5, chainHead: 1002, lastError: null }, keepers: [{ name: "vaults", on: true, lastRunAt: NOW - 60, lastOkAt: NOW - 60, lastError: null }, { name: "burn", on: false, lastRunAt: null, lastOkAt: null, lastError: null }], feeds: [{ symbol: "NVDA", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", updatedAt: NOW - 120, liveAge: 120, fresh: true }] });
     if (url.pathname === "/api/health") return json({ ok: true, engine: { startedAt: NOW, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW, chainHead: 1000 }, keepers: [], feeds: [] });
     if (url.pathname === `/api/pools/${POOL_ID}`) return json({ pool: STATE.pools[0], swaps: [], history: [] });
     if (url.pathname.startsWith("/api/pools/0x")) return json({ pool: null, swaps: [], history: [] });

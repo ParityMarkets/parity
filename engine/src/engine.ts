@@ -90,14 +90,30 @@ export class Engine {
       engine: { startedAt: this.startedAt, version: this.cfg.version, lastIndexedBlock: Number(this.indexer.cursor("initialize")), lastIndexedAt: this.lastIndexedAt, chainHead: this.indexer.head === null ? null : Number(this.indexer.head), lastError: this.indexer.lastError ?? this.live.lastError },
       keepers: this.keeperStatus(),
       feeds,
+      timelock: this.timelockQueue(),
       stream: { clients: this.stream.size },
     };
+  }
+
+  /** Calls queued in the timelock that have not run or been cancelled: what will change, and when. */
+  timelockQueue() {
+    const t = this.cfg.contracts.timelock;
+    if (!t) return [];
+    const rows = this.db.prepare("SELECT name, args FROM events WHERE contract = ? AND name IN ('Queued','Executed','Cancelled') ORDER BY block, log_index").all(t) as { name: string; args: string }[];
+    const open = new Map<string, { id: string; target: string; eta: number; data: string }>();
+    for (const r of rows) {
+      const a = JSON.parse(r.args) as { id: string; target?: string; eta?: string; data?: string };
+      if (r.name === "Queued") open.set(a.id, { id: a.id, target: a.target ?? "", eta: Number(a.eta ?? 0), data: (a.data ?? "").slice(0, 10) });
+      else open.delete(a.id);
+    }
+    return [...open.values()];
   }
 
   routes(): [RegExp, Handler][] {
     const id = "(0x[0-9a-fA-F]{64})";
     return [
       [/^\/api\/health$/, () => this.health()],
+      [/^\/healthz$/, () => ({ ok: true })],
       [/^\/api\/status$/, () => this.health()],
       [/^\/api\/state$/, () => this.live.json()],
       [/^\/api\/clock$/, () => readClock(Math.floor(Date.now() / 1000), this.earnings())],
