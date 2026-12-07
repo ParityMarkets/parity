@@ -7,6 +7,8 @@ import { PUBLIC_RPC, robinhoodChain } from "parity-sdk";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function rpcUrls(env = process.env): string[] {
+  // a rehearsal points at its local fork only: nothing may fall back to the real chain
+  if (env.PARITY_RPC_ONLY === "1" && env.PARITY_RPC_URL) return [env.PARITY_RPC_URL];
   const list = [env.PARITY_RPC_URL, ...(env.PARITY_RPC_FALLBACK_URLS || "").split(","), PUBLIC_RPC].map((s) => (s || "").trim()).filter(Boolean);
   return [...new Set(list)];
 }

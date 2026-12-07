@@ -200,11 +200,67 @@ export const vaults = {
   },
 };
 
-const ALL = [core, pools, liquidity, vaults];
+/** The launch factory's address lives in the owner's private notes, never in the repository. */
+function launchFactory(ctx) {
+  if (process.env.LAUNCH_FACTORY) return process.env.LAUNCH_FACTORY;
+  try {
+    return readFileSync(join(ctx.ROOT, "docs", "private", "addresses.md"), "utf8").match(/Launch factory \| `(0x[0-9a-fA-F]{40})`/)[1];
+  } catch {
+    return null;
+  }
+}
+
+export function engineEnv(ctx, extra = {}) {
+  return { PARITY_RPC_URL: ctx.RPC, PARITY_RPC_ONLY: "1", PARITY_RPC_SPACING_MS: "5", ...extra };
+}
+
+export const token = {
+  name: "token contracts: splitter and burn pot, a launch on the fork, the tax divided, a burn that lowers the supply",
+  async run(ctx) {
+    const factory = launchFactory(ctx);
+    if (!factory) {
+      ctx.results.push({ name: "token stage skipped: no launch factory address (LAUNCH_FACTORY)", ok: true });
+      ctx.log("skip: no launch factory address");
+      return;
+    }
+    for (const n of ["bot", "payee", "dev", "buyer"]) ctx.w[n] = ctx.wallet(n);
+    const { bot, payee, dev, buyer } = ctx.w;
+    const out = ctx.sh("bash", ["deploy/token.sh", bot.address, payee.address, dev.address, factory, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key, NAME: "rehearsal" });
+    process.stdout.write(out.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    const t = envFile(join(ctx.CONTRACTS, "broadcast", "rehearsal-token.env"));
+    ctx.tokenEnv = t;
+    check(ctx, "pot and splitter wired", call(ctx, t.PARITY_SPLITTER, "burnPot()(address)").toLowerCase() === t.PARITY_BURN_POT.toLowerCase());
+    // the launch itself happens on the launchpad; here the dev wallet launches a stand-in on the fork
+    const launched = ctx.sh("forge", ["script", "script/rehearsal/Launch.s.sol:Launch", "--rpc-url", ctx.RPC, "--private-key", dev.key, "--broadcast"], { FACTORY: factory, SPLITTER: t.PARITY_SPLITTER });
+    const tok = launched.match(/TOKEN (0x[0-9a-fA-F]{40})/)[1];
+    const set = ctx.sh("bash", ["deploy/set-token.sh", bot.address, t.PARITY_BURN_POT, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key });
+    process.stdout.write(set.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    check(ctx, "setToken accepted the launch", call(ctx, t.PARITY_BURN_POT, "token()(address)").toLowerCase() === tok.toLowerCase());
+    const curve = ctx.cast("call", factory, "getLaunchedToken(address)((address,address,address,address,address,uint256,uint24,int24,uint16,bool,uint8,uint256,uint256,uint256,bool))", tok, "--rpc-url", ctx.RPC).replace(/[()]/g, "").split(",")[1].trim();
+    ctx.rpc("evm_increaseTime", ["0x3c"]);
+    ctx.rpc("anvil_mine", ["0x1"]);
+    for (let i = 0; i < 5; i++) ctx.cast("send", curve, "buy(uint256,uint256,address)", "200000000000000000", "0", buyer.address, "--value", "0.2ether", "--private-key", buyer.key, "--rpc-url", ctx.RPC);
+    ctx.rpc("evm_increaseTime", ["0x744"]); // 31 minutes
+    ctx.rpc("anvil_mine", ["0x1"]);
+    const supplyBefore = BigInt(call(ctx, tok, "totalSupply()(uint256)"));
+    const payeeBefore = BigInt(ctx.cast("balance", payee.address, "--rpc-url", ctx.RPC));
+    const r1 = ctx.sh("npx", ["tsx", "scripts/keeper-once.ts", "burn"], engineEnv(ctx, { PARITY_BOT_KEY: bot.key, PARITY_BURN_POT: t.PARITY_BURN_POT, PARITY_SPLITTER: t.PARITY_SPLITTER }), join(ctx.ROOT, "engine"));
+    ctx.log(`      keeper: ${r1.trim()}`);
+    const toPayee = BigInt(ctx.cast("balance", payee.address, "--rpc-url", ctx.RPC)) - payeeBefore;
+    const totalDivided = BigInt(call(ctx, t.PARITY_SPLITTER, "totalDivided()(uint256)"));
+    check(ctx, "keeper swept the tax and the payee got its share", toPayee > 0n && toPayee === (totalDivided * 7000n) / 10000n, `${toPayee} of ${totalDivided} wei`);
+    const supplyAfter = BigInt(call(ctx, tok, "totalSupply()(uint256)"));
+    const burned = BigInt(call(ctx, t.PARITY_BURN_POT, "totalBurned()(uint256)"));
+    check(ctx, "keeper burned through the pot and the total supply fell by exactly that", burned > 0n && supplyBefore - supplyAfter === burned, `${burned} burned`);
+  },
+};
+
+const ALL = [core, pools, liquidity, vaults, token];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
   if (which === "liquidity") return [core, pools, liquidity];
   if (which === "vaults") return [core, pools, vaults];
+  if (which === "token") return [core, token];
   return ALL;
 }
