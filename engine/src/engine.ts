@@ -13,6 +13,7 @@ import { loadEarnings, refreshFromNasdaq, windowFor } from "./earnings.js";
 import { scanTokens, lookalikes } from "./registry/scanner.js";
 import { accountView, type AccountPart } from "./account.js";
 import { Vaults } from "./vaults.js";
+import { lpStats } from "./lp.js";
 
 export interface Keeper {
   name: string;
@@ -98,6 +99,7 @@ export class Engine {
       [/^\/api\/assets$/, () => this.live.assetsJson()],
       [/^\/api\/lookalikes$/, () => lookalikes(this.db, 200)],
       [/^\/api\/vaults$/, () => this.vaults.list],
+      [/^\/api\/lp$/, () => lpStats(this.db, this.live)],
       [/^\/api\/pools$/, () => this.live.rows],
       [/^\/api\/tape$/, () => ({ ticks: (this.db.prepare("SELECT t.ts, t.pool_id AS poolId, t.session, t.gap AS gapPips, t.fee_buy AS feeBuy, t.fee_sell AS feeSell FROM ticks t ORDER BY t.ts DESC LIMIT 100").all() as { poolId: string }[]).reverse().map((t) => ({ ...t, pair: this.pairOf(t.poolId) })) })],
       [new RegExp(`^/api/pools/${id}$`), (_r, _u, m) => this.pool(m[1]!.toLowerCase())],

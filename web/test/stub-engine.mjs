@@ -60,6 +60,10 @@ export function startStub(port = 0) {
     if (url.pathname === `/api/pools/${POOL_ID}`) return json({ pool: STATE.pools[0], swaps: [], history: [] });
     if (url.pathname.startsWith("/api/pools/0x")) return json({ pool: null, swaps: [], history: [] });
     if (url.pathname === "/api/tape") return json({ ticks: [] });
+    if (url.pathname === "/api/lp") {
+      const w = { lpFeesUsd: "25.2", gapFeesUsd: "3.36", guardFeesUsd: "0", volumeUsd: "48000", swaps: 12, staleSwaps: 2 };
+      return json({ pools: [{ poolId: POOL_ID, pair: "NVDA/USDG", liquidity: "1000000", tvlUsd: "250000", vault: null, day: w, week: w, all: w }] });
+    }
     if (url.pathname === "/api/stream") {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(": ok\n\n");
