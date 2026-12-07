@@ -34,7 +34,7 @@ contract ParityHookTest is HookBase {
 
     function test_opensAListedPairAtTheRealPrice() public {
         _openPool();
-        (address stock, bool s0,, uint40 createdAt, address quote,,) = hook.pools(id);
+        (address stock, bool s0,, uint40 createdAt, address quote) = hook.pools(id);
         assertEq(stock, address(nvda));
         assertEq(quote, address(usdg));
         assertEq(s0, stockIs0);

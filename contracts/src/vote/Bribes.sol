@@ -34,6 +34,17 @@ contract Bribes {
     error ZeroAmount();
     error TooManyTokens();
     error EpochNotOver();
+    error Reentered();
+
+    uint256 private _locked = 1;
+
+    /// @dev Tokens are external code; nothing here can be re-entered while one of them runs.
+    modifier nonReentrant() {
+        if (_locked != 1) revert Reentered();
+        _locked = 2;
+        _;
+        _locked = 1;
+    }
     error HasVotes();
 
     constructor(ParityVoter voter_) {
@@ -48,7 +59,7 @@ contract Bribes {
         return _tokens[epoch][id];
     }
 
-    function bribe(PoolId id, address token, uint256 amount, uint256 epoch) external returns (uint256 got) {
+    function bribe(PoolId id, address token, uint256 amount, uint256 epoch) external nonReentrant returns (uint256 got) {
         uint256 e = epochNow();
         if (epoch < e || epoch > e + MAX_AHEAD) revert BadEpoch();
         if (!voter.isPool(id)) revert NotAParityPool();
@@ -78,7 +89,7 @@ contract Bribes {
         return (amounts[epoch][id][token] * voter.votes(epoch, id, who)) / total;
     }
 
-    function claim(uint256 epoch, PoolId id, address[] calldata tokens) external returns (uint256[] memory out) {
+    function claim(uint256 epoch, PoolId id, address[] calldata tokens) external nonReentrant returns (uint256[] memory out) {
         if (epoch >= epochNow()) revert EpochNotOver();
         out = new uint256[](tokens.length);
         for (uint256 i; i < tokens.length; i++) {
@@ -91,7 +102,7 @@ contract Bribes {
         }
     }
 
-    function refund(uint256 epoch, PoolId id, address token) external returns (uint256 a) {
+    function refund(uint256 epoch, PoolId id, address token) external nonReentrant returns (uint256 a) {
         if (epoch >= epochNow()) revert EpochNotOver();
         if (voter.totalVotes(epoch, id) != 0) revert HasVotes();
         a = byBriber[epoch][id][token][msg.sender];

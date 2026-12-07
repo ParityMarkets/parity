@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, readdirSync, writeFileSync
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stages } from "./stages.mjs";
+import { stages, stopServices } from "./stages.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CONTRACTS = join(ROOT, "contracts");
@@ -106,6 +106,7 @@ async function main() {
     log("rehearsal FAILED");
     process.exitCode = 1;
   } finally {
+    stopServices(ctx);
     try {
       log(`fork source: ${JSON.stringify(await (await fetch(`http://127.0.0.1:${SRC_PORT}`)).json())}`);
     } catch {}

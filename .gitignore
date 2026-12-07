@@ -23,3 +23,5 @@ coverage/
 *.tsbuildinfo
 designs/
 contracts/broadcast/*/
+.next-rehearsal/
+contracts/verify/

@@ -8,7 +8,7 @@ interface IPoolsView {
     function pools(PoolId id)
         external
         view
-        returns (address stock, bool stockIs0, bool paused, uint40 createdAt, address quote, uint64 lastBlock, address lastOrigin);
+        returns (address stock, bool stockIs0, bool paused, uint40 createdAt, address quote);
 }
 
 /// @title ParityVoter
@@ -49,7 +49,7 @@ contract ParityVoter {
     }
 
     function isPool(PoolId id) public view returns (bool) {
-        (address stock,,,,,,) = hook.pools(id);
+        (address stock,,,,) = hook.pools(id);
         return stock != address(0);
     }
 

@@ -89,6 +89,18 @@ contract Deploy is Script {
             "PARITY_BRIBES=", vm.toString(address(o.bribes)), "\n"
         );
         vm.writeFile(out, env);
+        // constructor arguments, for explorer verification (deploy/verify-inputs.sh)
+        string memory args = string.concat(
+            "ARGS_ParityTimelock=", vm.toString(abi.encode(admin, delay)), "\n",
+            "ARGS_AssetRegistry=", vm.toString(abi.encode(deployer, guardian)), "\n",
+            "ARGS_MarketClock=", vm.toString(abi.encode(deployer, guardian)), "\n",
+            "ARGS_ParityHook=", vm.toString(abi.encode(RH.POOL_MANAGER, address(o.registry), address(o.clock), deployer, guardian)), "\n",
+            "ARGS_ParityLock=", vm.toString(abi.encode(lockSetter)), "\n",
+            "ARGS_ParityVoter=", vm.toString(abi.encode(address(o.lock), address(o.hook))), "\n",
+            "ARGS_FeeDistributor=", vm.toString(abi.encode(address(o.hook), address(o.voter))), "\n",
+            "ARGS_Bribes=", vm.toString(abi.encode(address(o.voter))), "\n"
+        );
+        vm.writeFile(vm.envOr("ARGS_OUT", string("broadcast/mainnet-args.env")), args);
         console2.log("TIMELOCK", address(o.timelock));
         console2.log("REGISTRY", address(o.registry));
         console2.log("CLOCK", address(o.clock));

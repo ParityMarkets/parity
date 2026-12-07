@@ -76,13 +76,13 @@ contract ParityHook is IHooks, ParityAuth {
         bool paused;
         uint40 createdAt;
         address quote;
-        uint64 lastBlock;
-        address lastOrigin;
     }
 
     mapping(PoolId => PoolInfo) public pools;
-    /// @dev Per pool and trader: the block, the direction and the price right after their last swap.
-    mapping(PoolId => mapping(address => uint256)) internal _marks;
+    /// @dev Per pool, trader and direction (0: zeroForOne, 1: oneForZero): the block and the price right after the
+    ///      trader's FIRST swap in that direction in that block. Kept from the first swap so that a later small swap
+    ///      cannot move the reference point.
+    mapping(PoolId => mapping(address => uint256[2])) internal _marks;
 
     // transient slot that carries the fee from beforeSwap to afterSwap within the same swap
     bytes32 internal constant FEE_SLOT = keccak256("parity.hook.fee");
@@ -237,9 +237,7 @@ contract ParityHook is IHooks, ParityAuth {
             stockIs0: stockIs0,
             paused: false,
             createdAt: uint40(block.timestamp),
-            quote: stockIs0 ? c1 : c0,
-            lastBlock: 0,
-            lastOrigin: address(0)
+            quote: stockIs0 ? c1 : c0
         });
         // the opening price must be close to the real one: a pool cannot start life mispriced
         (uint256 refX96,,, bool fault) = _reference(p);
@@ -386,7 +384,7 @@ contract ParityHook is IHooks, ParityAuth {
         } else {
             i.fault = true;
         }
-        i.reversal = _reversal(id, pm, sqrtP, zeroForOne, origin, sender);
+        i.reversal = _reversal(id, sqrtP, zeroForOne, origin, sender);
         i.sinceLaunch = block.timestamp - pm.createdAt;
 
         FeeMath.Params memory prm = _params;
@@ -477,38 +475,37 @@ contract ParityHook is IHooks, ParityAuth {
     }
 
     /// @dev The sandwich guard. If this trader (by origin, or by direct caller unless it is a shared router) swapped
-    ///      the other way earlier in this block and someone else has swapped since, the move since their own swap is
-    ///      charged back.
-    function _reversal(PoolId id, PoolInfo memory p, uint160 sqrtP, bool zeroForOne, address origin, address sender)
+    ///      the other way earlier in this block, the price move since that swap is charged back. When nobody else has
+    ///      traded since, the move is zero and so is the charge.
+    function _reversal(PoolId id, uint160 sqrtP, bool zeroForOne, address origin, address sender)
         internal
         view
-        returns (uint256)
+        returns (uint256 best)
     {
-        if (p.lastBlock == block.number && p.lastOrigin == origin) return 0; // nobody traded in between
-        uint256 best = _reversalOf(_marks[id][origin], sqrtP, zeroForOne);
+        uint256 opposite = zeroForOne ? 1 : 0;
+        best = _reversalOf(_marks[id][origin][opposite], sqrtP);
         if (sender != origin && !sharedRouter[sender]) {
-            uint256 viaSender = _reversalOf(_marks[id][sender], sqrtP, zeroForOne);
+            uint256 viaSender = _reversalOf(_marks[id][sender][opposite], sqrtP);
             if (viaSender > best) best = viaSender;
         }
-        return best;
     }
 
-    function _reversalOf(uint256 mark, uint160 sqrtP, bool zeroForOne) internal view returns (uint256) {
+    function _reversalOf(uint256 mark, uint160 sqrtP) internal view returns (uint256) {
         if (mark == 0 || uint64(mark) != uint64(block.number)) return 0;
-        bool earlierZeroForOne = ((mark >> 64) & 1) == 1;
-        if (earlierZeroForOne == zeroForOne) return 0;
-        uint160 then = uint160(mark >> 65);
+        uint160 then = uint160(mark >> 64);
         return OracleLib.gapPips(OracleLib.sqrtToPriceX96(sqrtP), OracleLib.sqrtToPriceX96(then));
     }
 
     function _mark(PoolId id, address sender, bool zeroForOne) internal {
         (uint160 sqrtAfter,,,) = poolManager.getSlot0(id);
-        uint256 m = uint256(uint64(block.number)) | ((zeroForOne ? uint256(1) : 0) << 64) | (uint256(sqrtAfter) << 65);
-        _marks[id][tx.origin] = m;
-        if (sender != tx.origin && !sharedRouter[sender]) _marks[id][sender] = m;
-        PoolInfo storage p = pools[id];
-        p.lastBlock = uint64(block.number);
-        p.lastOrigin = tx.origin;
+        uint256 m = uint256(uint64(block.number)) | (uint256(sqrtAfter) << 64);
+        uint256 dir = zeroForOne ? 0 : 1;
+        _markOnce(_marks[id][tx.origin], dir, m);
+        if (sender != tx.origin && !sharedRouter[sender]) _markOnce(_marks[id][sender], dir, m);
+    }
+
+    function _markOnce(uint256[2] storage marks, uint256 dir, uint256 m) internal {
+        if (uint64(marks[dir]) != uint64(block.number)) marks[dir] = m;
     }
 
     /// @dev Robinhood's stock tokens expose the issuer's pauses. A token without these functions is not paused.

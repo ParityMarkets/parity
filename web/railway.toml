@@ -1,0 +1,11 @@
+# Railway service for the site. Region: EU West (Amsterdam). The custom domain goes on this service only.
+# ENGINE_URL points at the engine over Railway's private network. Environment: see web/.env.example.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "web/Dockerfile"
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

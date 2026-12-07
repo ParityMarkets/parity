@@ -183,9 +183,10 @@ export class Parity {
   }
 
   /** The Universal Router transaction for a quote. */
-  prepareSwap(q: Quote, o: { slippageBps?: number; deadlineSeconds?: number; hopFloor?: boolean } = {}): TxRequest {
+  /** `now` is the chain's time when known (the latest block); the local clock otherwise. */
+  prepareSwap(q: Quote, o: { slippageBps?: number; deadlineSeconds?: number; hopFloor?: boolean; now?: number } = {}): TxRequest {
     const minOut = Parity.minOut(q, o.slippageBps ?? 50);
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + (o.deadlineSeconds ?? 900));
+    const deadline = BigInt((o.now ?? Math.floor(Date.now() / 1000)) + (o.deadlineSeconds ?? 900));
     const hopFloor = o.hopFloor ?? ROUTER_HAS_HOP_FLOOR;
     let swap: `0x${string}`;
     if (q.hops.length === 1) {
@@ -204,6 +205,11 @@ export class Parity {
     }
     const data = buildSwapCalldata({ swap, single: q.hops.length === 1, currencyIn: q.sell.token, currencyOut: q.buy.token, amountIn: q.amountIn, minOut, deadline });
     return { to: UNISWAP.universalRouter as `0x${string}`, data, value: 0n, description: `Swap ${q.amountInText} ${q.sell.symbol} for at least ${formatFixed(minOut, q.buy.decimals)} ${q.buy.symbol}` };
+  }
+
+  /** The chain's own time: the latest block's timestamp. Deadlines are measured against it. */
+  async chainTime(): Promise<number> {
+    return Number((await this.client.getBlock({ blockTag: "latest" })).timestamp);
   }
 
   /** The approvals a swap of `amount` of `token` by `owner` still needs: the token to Permit2, then Permit2 to the

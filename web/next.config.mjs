@@ -7,6 +7,8 @@ const securityHeaders = [
 ];
 
 export default {
+  // a rehearsal build points at a local fork and must not replace the real build
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,

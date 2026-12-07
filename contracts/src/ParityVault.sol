@@ -97,7 +97,7 @@ contract ParityVault is ERC20, IUnlockCallback, ParityAuth {
     constructor(
         IPoolManager pm,
         ParityHook hook_,
-        PoolKey memory key,
+        PoolKey memory key_,
         string memory name_,
         string memory symbol_,
         address owner_,
@@ -105,13 +105,13 @@ contract ParityVault is ERC20, IUnlockCallback, ParityAuth {
     ) ERC20(name_, symbol_, 18) ParityAuth(owner_, guardian_) {
         poolManager = pm;
         hook = hook_;
-        poolId = key.toId();
-        currency0 = key.currency0;
-        currency1 = key.currency1;
-        tickSpacing = key.tickSpacing;
-        fee = key.fee;
-        require(address(key.hooks) == address(hook_), "not a Parity pool");
-        halfWidth = (1_000 / key.tickSpacing) * key.tickSpacing; // about ±10% in price
+        poolId = key_.toId();
+        currency0 = key_.currency0;
+        currency1 = key_.currency1;
+        tickSpacing = key_.tickSpacing;
+        fee = key_.fee;
+        require(address(key_.hooks) == address(hook_), "not a Parity pool");
+        halfWidth = (1_000 / key_.tickSpacing) * key_.tickSpacing; // about ±10% in price
         driftBps = 5_000;
         maxDeviationPips = 10_000; // 1%
         cooldown = 10 minutes;

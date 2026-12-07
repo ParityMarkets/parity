@@ -48,6 +48,24 @@ contract SandwichTest is HookBase {
         assertLt(u1, u0, "the sandwich loses money");
     }
 
+    function test_aSmallReversingSwapFirstDoesNotHideTheBackRun() public {
+        BalanceDelta front = _buy(attacker, 50_000e6);
+        _buy(victim, 50_000e6);
+        _sell(attacker, 1e15); // a tiny reversing swap, paying the reversal on almost nothing
+        vm.recordLogs();
+        _sell(attacker, _stockOut(front) - 1e15);
+        assertGt(_lastFee().reversal, 1_000, "the big back-run still pays the move since the front-run");
+    }
+
+    function test_aSmallSameSideSwapBeforeTheFrontRunDoesNotHideIt() public {
+        _sell(attacker, 1e15); // marks the sell side first
+        BalanceDelta front = _buy(attacker, 50_000e6);
+        _buy(victim, 50_000e6);
+        vm.recordLogs();
+        _sell(attacker, _stockOut(front));
+        assertGt(_lastFee().reversal, 1_000);
+    }
+
     function test_aRoundTripWithNobodyBetweenPaysNoReversal() public {
         BalanceDelta d = _buy(attacker, 10_000e6);
         vm.recordLogs();

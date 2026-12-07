@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { STATE_VIEW_ABI, UNISWAP, assetByToken, buildMint, buildRemove, formatFixed, pairedAmount, parseFixed, positionApprovals, rangeFor, type PoolKey, type RangePreset } from "parity-sdk";
 import { useWallet, ConnectButton } from "../Wallet";
 import { publicClient } from "@/lib/chain";
+
+const deadline = async () => BigInt(Number((await publicClient().getBlock({ blockTag: "latest" })).timestamp) + 900);
 import { price, usd } from "@/lib/format";
 import { EXPLORER_TX, sendAll, txError } from "@/lib/tx";
 import type { AccountView, PoolRow } from "@/lib/types";
@@ -70,7 +72,7 @@ export function LiquidityPanel({ pool }: { pool: PoolRow }) {
         ...(await positionApprovals(publicClient(), w.address, stock.token, stockRaw, stock.symbol)),
         ...(quoteRaw > 0n ? await positionApprovals(publicClient(), w.address, quote.token, quoteRaw, quote.symbol) : []),
       ];
-      const tx = buildMint({ key, sqrtPriceX96: slot.sqrt, tickLower: range.tickLower, tickUpper: range.tickUpper, amount0: a0, amount1: a1, recipient: w.address, deadline: BigInt(Math.floor(Date.now() / 1000) + 900) });
+      const tx = buildMint({ key, sqrtPriceX96: slot.sqrt, tickLower: range.tickLower, tickUpper: range.tickUpper, amount0: a0, amount1: a1, recipient: w.address, deadline: await deadline() });
       const h = await sendAll(w.provider, w.address, [...approvals, tx], setStep);
       setMsg({ ok: true, text: "Liquidity added.", hash: h[h.length - 1] });
       setAmount("");
@@ -86,7 +88,7 @@ export function LiquidityPanel({ pool }: { pool: PoolRow }) {
     if (!w.address || !w.provider) return;
     setMsg(null);
     try {
-      const tx = buildRemove({ key, tokenId: BigInt(tokenId), liquidity: 0n, all: true, amount0Min: 0n, amount1Min: 0n, recipient: w.address, deadline: BigInt(Math.floor(Date.now() / 1000) + 900) });
+      const tx = buildRemove({ key, tokenId: BigInt(tokenId), liquidity: 0n, all: true, amount0Min: 0n, amount1Min: 0n, recipient: w.address, deadline: await deadline() });
       const h = await sendAll(w.provider, w.address, [tx], setStep);
       setMsg({ ok: true, text: `Position #${tokenId} removed. Both tokens are back in your wallet.`, hash: h[0] });
       setN((x) => x + 1);

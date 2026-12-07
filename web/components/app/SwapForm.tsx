@@ -122,7 +122,7 @@ export function SwapForm() {
     setDone(null);
     try {
       const approvals = await parity.approvals(wallet.address, quote.sell.token, quote.amountIn);
-      const tx = parity.prepareSwap(quote, { slippageBps: slip });
+      const tx = parity.prepareSwap(quote, { slippageBps: slip, now: await parity.chainTime().catch(() => undefined) });
       const hashes = await sendAll(wallet.provider, wallet.address, [...approvals, tx], setStep);
       setDone({ hash: hashes[hashes.length - 1]!, text: tx.description });
       setAmount("");

@@ -52,7 +52,8 @@ export function urSwap(ctx, w, { stock, sell, amountIn, minOut = 0n, hopFloor })
   const sellIsStock = sell.toLowerCase() === stock.toLowerCase();
   const zeroForOne = sell.toLowerCase() === key.currency0.toLowerCase();
   const swap = sdk.encodeExactInSingle({ key, zeroForOne, amountIn, minOut }, hopFloor);
-  const data = sdk.buildSwapCalldata({ swap, single: true, currencyIn: sell, currencyOut: sellIsStock ? T.USDG : stock, amountIn, minOut, deadline: BigInt(Math.floor(Date.now() / 1000) + 3600) });
+  const chainNow = Number(ctx.cast("block", "latest", "--field", "timestamp", "--rpc-url", ctx.RPC));
+  const data = sdk.buildSwapCalldata({ swap, single: true, currencyIn: sell, currencyOut: sellIsStock ? T.USDG : stock, amountIn, minOut, deadline: BigInt(chainNow + 3600) });
   return sendData(ctx, w, T.UR, data);
 }
 
@@ -161,7 +162,7 @@ export const routing = {
     check(ctx, "SDK routes NVDA to SPY through USDG", q.hops.length === 2, `${q.amountOutText} SPY expected`);
     const approvals = await parity.approvals(a.address, T.NVDA, q.amountIn);
     for (const t of approvals) sendData(ctx, a, t.to, t.data);
-    const tx = parity.prepareSwap(q, { slippageBps: 100, hopFloor: ctx.hopFloor ?? true });
+    const tx = parity.prepareSwap(q, { slippageBps: 100, hopFloor: ctx.hopFloor ?? true, now: await parity.chainTime() });
     const before = bal(ctx, T.SPY, a.address);
     const r = sendData(ctx, a, tx.to, tx.data);
     const got = bal(ctx, T.SPY, a.address) - before;
@@ -341,7 +342,204 @@ export const votes = {
   },
 };
 
-const ALL = [core, pools, routing, liquidity, vaults, token, votes];
+const FEED = { NVDA: "0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15", NVDA_247: "0x321A36e441DfBadA01Aa6f9884F14a344E133D1F", USDG: "0x61B7e5650328764B076A108EFF5fa7282a1B9aD2" };
+
+/** Puts a fixed, always-fresh price at a real feed's address on the local copy: how the rehearsal moves the market. */
+function setFeed(ctx, feed, answer) {
+  const out = ctx.sh("forge", ["create", "script/rehearsal/FixedFeed.sol:FixedFeed", "--rpc-url", ctx.RPC, "--private-key", ctx.w.deployer.key, "--broadcast", "--constructor-args", answer.toString()]);
+  const at = out.match(/Deployed to: (0x[0-9a-fA-F]{40})/)[1];
+  ctx.rpc("anvil_setCode", [feed, ctx.cast("code", at, "--rpc-url", ctx.RPC)]);
+}
+function at(ctx, ts) {
+  ctx.rpc("evm_setNextBlockTimestamp", ["0x" + ts.toString(16)]);
+  ctx.rpc("anvil_mine", ["0x1"]);
+}
+const ny = (iso) => Math.floor(Date.parse(iso) / 1000);
+
+function preview(ctx, buyStock, amountIn) {
+  const key = sdk.parityKey(T.NVDA, T.USDG, ctx.env.PARITY_HOOK);
+  const stockIs0 = key.currency0.toLowerCase() === T.NVDA.toLowerCase();
+  const zeroForOne = buyStock ? !stockIs0 : stockIs0;
+  const r = ctx.cast("call", ctx.env.PARITY_HOOK, "previewFee((address,address,uint24,int24,address),bool,int256,address)((uint256,uint256,uint256,uint256,uint256,uint256,uint256,bool,bool,uint8,uint256,uint256,uint256))", `(${key.currency0},${key.currency1},${key.fee},${key.tickSpacing},${key.hooks})`, String(zeroForOne), "-" + amountIn.toString(), ctx.w.alice.address, "--rpc-url", ctx.RPC);
+  const v = r.replace(/[()]/g, "").split(",").map((x) => x.trim().split(" ")[0]);
+  return { total: Number(v[0]), gap: Number(v[2]), guard: Number(v[3]), session: Number(v[9]), gapPre: Number(v[10]) };
+}
+
+export const states = {
+  name: "fees across the week: weekend, a 24/7 reference, the open, a gap, after hours; the vault keeper re-centres",
+  async run(ctx) {
+    const a = ctx.w.alice;
+    approveRouter(ctx, a, T.NVDA);
+    approveRouter(ctx, a, T.USDG);
+    const nvda = BigInt(ctx.cast("call", FEED.NVDA, "latestRoundData()(uint80,int256,uint256,uint256,uint80)", "--rpc-url", ctx.RPC).split("\n")[1].split(" ")[0]);
+    setFeed(ctx, FEED.NVDA, nvda);
+    setFeed(ctx, FEED.USDG, 100_000_000n);
+    const swapFee = (buy, amt) => swapFeeOf(urSwap(ctx, a, { stock: T.NVDA, sell: buy ? T.USDG : T.NVDA, amountIn: amt, hopFloor: ctx.hopFloor ?? true }), ctx.env.PARITY_HOOK);
+    // Saturday noon New York, closed since Friday 20:00: a sell big enough to push the price past the band
+    at(ctx, ny("2026-12-12T12:00:00-05:00"));
+    let f = swapFee(false, 3n * 10n ** 18n);
+    check(ctx, "weekend: a push away pays the closed guard for 16 hours", f.session === 0 && f.guard === 1_000 + 16 * 100, `session ${f.session}, guard ${f.guard} pips, fee ${f.total}`);
+    // with a fresh 24/7 feed the weekend is priced from it, and the guard is the reference guard
+    setFeed(ctx, FEED.NVDA_247, nvda);
+    f = swapFee(false, 3n * 10n ** 18n);
+    check(ctx, "weekend with a 24/7 reference: the smaller guard", f.guard === 1_000 || f.guard === 0, `guard ${f.guard}, gap ${f.gap}`);
+    // Monday 10:00: open. The preview is what is charged
+    at(ctx, ny("2026-12-14T10:00:00-05:00"));
+    const p = preview(ctx, true, 50_000_000n);
+    f = swapFee(true, 50_000_000n);
+    check(ctx, "open: the preview equals the charge", f.session === 3 && f.total === p.total, `fee ${f.total} pips, gap before ${f.gapPre}`);
+    // the market jumps 8%: buying the stale stock pays the gap until the pool is back at the real price
+    setFeed(ctx, FEED.NVDA, (nvda * 108n) / 100n);
+    f = swapFee(true, 100_000_000n);
+    check(ctx, "a stale-price buy pays the gap fee", f.gap > 0, `gap before ${f.gapPre} pips, gap fee ${f.gap}, total ${f.total}`);
+    let n = 0;
+    while (preview(ctx, true, 10_000_000n).gapPre > 8_000 && n++ < 40) swapFee(true, 400_000_000n);
+    check(ctx, "arbitrage brings the pool back near the real price", preview(ctx, true, 10_000_000n).gapPre <= 8_000, `${n} buys`);
+    // the vault's keeper re-centres its range on the new real price
+    ctx.rpc("evm_increaseTime", ["0x258"]);
+    ctx.rpc("anvil_mine", ["0x1"]);
+    const before = call(ctx, ctx.vault, "tickLower()(int24)");
+    const needs = call(ctx, ctx.vault, "needsRebalance()(bool)");
+    if (needs === "true") {
+      const out = ctx.sh("npx", ["tsx", "scripts/keeper-once.ts", "vaults"], engineEnv(ctx, { PARITY_KEEPER_KEY: ctx.w.keeper.key, PARITY_VAULTS: ctx.env.PARITY_VAULTS }), join(ctx.ROOT, "engine"));
+      ctx.log(`      keeper: ${out.trim()}`);
+    }
+    check(ctx, "vault keeper moved the range to the new price", needs === "true" && call(ctx, ctx.vault, "tickLower()(int24)") !== before, `ticks ${before} to ${call(ctx, ctx.vault, "tickLower()(int24)")}`);
+    // after hours: a push away pays the after-hours guard
+    at(ctx, ny("2026-12-14T17:00:00-05:00"));
+    f = swapFee(false, 3n * 10n ** 18n);
+    check(ctx, "after hours: the session guard", f.session === 4 && f.guard === 1_000, `guard ${f.guard}`);
+  },
+};
+
+import { spawn } from "node:child_process";
+
+async function waitJson(url, ok, ms = 180_000) {
+  const end = Date.now() + ms;
+  let last = null;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) {
+        last = await r.json();
+        if (ok(last)) return last;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error(`timed out on ${url}: ${JSON.stringify(last)?.slice(0, 300)}`);
+}
+
+function startProc(ctx, cmd, args, env, cwd) {
+  const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  ctx.procs = ctx.procs || [];
+  ctx.procs.push(p);
+  return p;
+}
+
+export const services = {
+  name: "engine, site, SDK and MCP server against the fork, and a swap through the site's own swap screen",
+  async run(ctx) {
+    const ENG = 8899;
+    const SITE = 3977;
+    const dbPath = join(ctx.OUT_DIR, `engine-${Date.now()}.sqlite`);
+    const t = ctx.tokenEnv || {};
+    startProc(ctx, "npx", ["tsx", "src/main.ts"], engineEnv(ctx, { PORT: String(ENG), PARITY_HOST: "127.0.0.1", PARITY_DB_PATH: dbPath, PARITY_ADDRESSES_FILE: join(ctx.CONTRACTS, "broadcast", "rehearsal.env"), PARITY_SPLITTER: t.PARITY_SPLITTER || "", PARITY_BURN_POT: t.PARITY_BURN_POT || "", PARITY_LOOKALIKE_SCAN: "0", PARITY_POLL_MS: "1500" }), join(ctx.ROOT, "engine"));
+    const st = await waitJson(`http://127.0.0.1:${ENG}/api/state`, (s) => s.pools?.length === 2 && s.pools.every((p) => p.gapPips !== null) && s.recentSwaps?.length > 0);
+    const nv = st.pools.find((p) => p.stock === "NVDA");
+    check(ctx, "engine: both pools, real and pool price, gap and fees", nv && nv.refPrice && nv.poolPrice && nv.feeBuy, `NVDA real ${nv.refPrice}, pool ${nv.poolPrice}, gap ${nv.gapPips} pips, buy fee ${nv.feeBuy?.total}`);
+    const pool = await waitJson(`http://127.0.0.1:${ENG}/api/pools/${ctx.pools.NVDA}`, (j) => j.swaps?.length > 0);
+    check(ctx, "engine: indexed swaps with the fee each paid", pool.swaps.some((x) => x.feePips > 500), `${pool.swaps.length} swaps, highest fee ${Math.max(...pool.swaps.map((x) => x.feePips))} pips`);
+    const bob = await waitJson(`http://127.0.0.1:${ENG}/api/account/${ctx.w.bob.address}`, (j) => Array.isArray(j.positions));
+    const carol = await waitJson(`http://127.0.0.1:${ENG}/api/account/${ctx.w.carol.address}`, (j) => Array.isArray(j.vaults));
+    check(ctx, "engine: positions and vault shares by address", bob.positions.length >= 1 && carol.vaults.length >= 1, `bob ${bob.positions.length} position, carol ${carol.vaults[0]?.shares} vault shares`);
+    if (ctx.epochVoted !== undefined) {
+      const alice = await waitJson(`http://127.0.0.1:${ENG}/api/account/${ctx.w.alice.address}`, (j) => j.lock !== undefined);
+      check(ctx, "engine: lock and votes by address", !!alice.lock, `lock ${alice.lock?.amount}, power ${alice.lock?.power}`);
+    }
+    const lp = await waitJson(`http://127.0.0.1:${ENG}/api/lp`, (j) => j.pools?.length === 2);
+    check(ctx, "engine: LP fees and gap fees captured", Number(lp.pools.find((p) => p.pair === "NVDA/USDG").all.gapFeesUsd) > 0, `NVDA gap fees ${lp.pools.find((p) => p.pair === "NVDA/USDG").all.gapFeesUsd} USD`);
+
+    // the site, built for the fork, served against the engine
+    ctx.sh("npx", ["next", "build"], { NEXT_DIST_DIR: ".next-rehearsal", NEXT_PUBLIC_RPC_URL: ctx.RPC, ENGINE_URL: `http://127.0.0.1:${ENG}` }, join(ctx.ROOT, "web"));
+    startProc(ctx, "npx", ["next", "start", "-p", String(SITE)], { NEXT_DIST_DIR: ".next-rehearsal", ENGINE_URL: `http://127.0.0.1:${ENG}` }, join(ctx.ROOT, "web"));
+    let html = "";
+    for (let i = 0; i < 60 && !html.includes("NVDA / USDG"); i++) {
+      try {
+        html = await (await fetch(`http://127.0.0.1:${SITE}/pools`)).text();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    check(ctx, "site: the pools page lists the live pools", html.includes("NVDA / USDG") && html.includes("SPY / USDG"));
+    const detail = await (await fetch(`http://127.0.0.1:${SITE}/pools/${ctx.pools.NVDA}`)).text();
+    check(ctx, "site: the pool page renders from the engine", detail.includes("Recent swaps") && detail.includes("NVDA"));
+
+    // the MCP server, over stdio, against the engine and the fork
+    const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC }, join(ctx.ROOT, "packages", "mcp"));
+    let out = "";
+    mcp.stdout.on("data", (d) => (out += d));
+    const send = (m) => mcp.stdin.write(JSON.stringify(m) + "\n");
+    send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "rehearsal", version: "1" } } });
+    send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quote", arguments: { sell: "USDG", buy: "NVDA", amount: "25" } } });
+    for (let i = 0; i < 60 && !out.includes('"id":2'); i++) await new Promise((r) => setTimeout(r, 500));
+    const reply = out.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 2);
+    const quote = reply && !reply.result.isError ? JSON.parse(reply.result.content[0].text) : null;
+    check(ctx, "MCP server quotes against the fork", quote && Number(quote.amountOut) > 0, quote && `${quote.amountOut} NVDA for 25 USDG, fee ${quote.fee[0].total} pips`);
+
+    // the swap screen in headless Chrome, its wallet forwarding to the fork as alice
+    const { hasChrome, launch } = await import("../../web/test/cdp.mjs");
+    if (!hasChrome()) {
+      ctx.results.push({ name: "browser swap skipped: Chrome not installed", ok: true });
+      return;
+    }
+    ctx.rpc("anvil_impersonateAccount", [ctx.w.alice.address]);
+    const provider = `(() => { const RPC=${JSON.stringify(ctx.RPC)}; const ME=${JSON.stringify(ctx.w.alice.address)};
+      const call = async (method, params) => { const r = await fetch(RPC, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({jsonrpc:'2.0', id: Date.now(), method, params})}); const j = await r.json(); if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; throw e; } return j.result; };
+      window.ethereum = { request: async ({method, params}) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [ME];
+        if (method === 'eth_chainId') return '0x1237';
+        if (method === 'wallet_switchEthereumChain' || method === 'wallet_addEthereumChain') return null;
+        if (method === 'eth_sendTransaction') return call(method, [{...params[0], from: ME}]);
+        return call(method, params || []);
+      }, on(){}, removeListener(){} }; })();`;
+    const chrome = await launch();
+    try {
+      const page = await chrome.page();
+      await page.send("Page.addScriptToEvaluateOnNewDocument", { source: provider });
+      const loaded = new Promise((r) => { const o = chrome.on((m) => { if (m.sessionId === page.sessionId && m.method === "Page.loadEventFired") { o(); r(); } }); });
+      await page.send("Page.navigate", { url: `http://127.0.0.1:${SITE}/app` });
+      await loaded;
+      const ev = async (e) => (await page.send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result.value;
+      const wait = async (e, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(e)) return true; await new Promise((r) => setTimeout(r, 400)); } return false; };
+      const click = async (sel) => { const r = JSON.parse(await ev(`(() => { const b = ${sel}; b.scrollIntoView({block:'center'}); const x = b.getBoundingClientRect(); return JSON.stringify({x: x.x + x.width/2, y: x.y + x.height/2}); })()`)); for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 }); };
+      await wait("!!document.querySelector('[data-wallet=connect]')");
+      await click("document.querySelector('[data-wallet=connect]')");
+      await wait("!!document.querySelector('[data-wallet=connected]')");
+      await ev(`(() => { const el = document.querySelector("input[aria-label='Amount to sell']"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'40'); el.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
+      const quoted = await wait("[...document.querySelectorAll('.quote span')].some((s) => s.textContent.startsWith('Fee'))");
+      check(ctx, "site: the swap screen shows the fee before signing", quoted, await ev("[...document.querySelectorAll('.quote div')].map((d) => d.textContent).join(' | ')"));
+      const before = bal(ctx, T.NVDA, ctx.w.alice.address);
+      await click("[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Swap USDG'))");
+      const done = await wait("!!document.querySelector('.ok') || !!document.querySelector('.err')", 90_000);
+      const okText = await ev("document.querySelector('.ok')?.textContent || document.querySelector('.err')?.textContent || ''");
+      check(ctx, "site: swap signed in the wallet and settled on the fork", done && bal(ctx, T.NVDA, ctx.w.alice.address) > before, okText.slice(0, 120));
+    } finally {
+      await chrome.close();
+      ctx.rpc("anvil_stopImpersonatingAccount", [ctx.w.alice.address]);
+    }
+  },
+};
+
+export function stopServices(ctx) {
+  for (const p of ctx.procs || []) {
+    try {
+      process.kill(-p.pid, "SIGTERM");
+    } catch {}
+  }
+}
+
+const ALL = [core, pools, routing, liquidity, vaults, token, votes, states, services];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
@@ -350,5 +548,7 @@ export function stages(which) {
   if (which === "vaults") return [core, pools, vaults];
   if (which === "token") return [core, token];
   if (which === "votes") return [core, pools, token, votes];
+  if (which === "states") return [core, pools, vaults, states];
+  if (which === "services") return [core, pools, liquidity, vaults, states, services];
   return ALL;
 }

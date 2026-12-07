@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 source deploy/lib.sh
 need_addr deployer "${1:-}"; need_addr admin "${2:-}"; need_addr guardian "${3:-}"; need_addr keeper "${4:-}"; need_addr "lock setter" "${5:-}"
 export DEPLOYER=$1 ADMIN=$2 GUARDIAN=$3 KEEPER=$4 LOCK_SETTER=$5
-export OUT="broadcast/${NAME:-mainnet}.env"
+export OUT="broadcast/${NAME:-mainnet}.env" ARGS_OUT="broadcast/${NAME:-mainnet}-args.env"
 step1 "$DEPLOYER" admin "$ADMIN" guardian "$GUARDIAN" keeper "$KEEPER" "lock setter" "$LOCK_SETTER"
 START=$(cast block-number --rpc-url "$RPC")
 run_script script/Deploy.s.sol:Deploy "$DEPLOYER" "${6:-}"

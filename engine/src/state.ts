@@ -177,7 +177,11 @@ export class LiveState {
     return this.db.prepare("SELECT * FROM pools WHERE hooks = ? ORDER BY block").all(this.cfg.contracts.hook ?? "-") as PoolDbRow[];
   }
 
-  async refresh(now = Math.floor(Date.now() / 1000)): Promise<void> {
+  /** Chain time is what the hook reads, so the engine's clock-dependent numbers use the latest block's time. */
+  async refresh(): Promise<void> {
+    const head = await this.client.getBlock({ blockTag: "latest" });
+    const now = Number(head.timestamp);
+    this.chainBlock = Number(head.number);
     this.readings = await readAssets(this.client, ASSETS, now);
     const pools = this.pools();
     if (pools.length) {
@@ -195,7 +199,6 @@ export class LiveState {
         }
       });
     }
-    this.chainBlock = Number(await this.client.getBlockNumber());
     this.rebuild(now);
   }
 

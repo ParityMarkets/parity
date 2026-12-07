@@ -18,6 +18,11 @@ for (const c of CONTRACTS) {
   src += `export const ${c}Abi = ${JSON.stringify(abi)} as const;\n\n`;
   names.push(c);
 }
+if (names.length < CONTRACTS.length - 1) {
+  // a half-built contracts/out would silently drop ABIs the SDK and the engine depend on
+  console.error(`only ${names.length} ABIs found in contracts/out: run forge build first; nothing written`);
+  process.exit(1);
+}
 src += `export const PARITY_ABIS = { ${names.map((n) => `${n}: ${n}Abi`).join(", ")} } as const;\n`;
 writeFileSync(join(ROOT, "packages", "sdk", "src", "abis.ts"), src);
 console.log(`synced ${names.length} ABIs: ${names.join(", ")}`);

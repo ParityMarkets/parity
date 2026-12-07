@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/dist
+**/out
+**/cache
+contracts/lib
+contracts/broadcast
+designs
+docs/private
+.git
+.rehearsal
+engine/data
+*.sqlite*
