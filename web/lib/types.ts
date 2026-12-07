@@ -1,0 +1,134 @@
+// The engine's JSON, written out by hand. engine/src/api/types.ts is the other half; keep the two in step.
+import type { ClockReading } from "parity-sdk";
+
+export interface PoolKeyJson {
+  currency0: string;
+  currency1: string;
+  fee: number;
+  tickSpacing: number;
+  hooks: string;
+}
+
+export interface FeeQuote {
+  total: number;
+  low: number;
+  gap: number;
+  guard: number;
+  reversal: number;
+  launch: number;
+  fault: boolean;
+}
+
+export interface PoolRow {
+  id: string;
+  key: PoolKeyJson;
+  stock: string; // ticker of the stock side
+  quote: string; // ticker of the quote side (USDG, WETH)
+  stockToken: string;
+  quoteToken: string;
+  stockIs0: boolean;
+  poolPrice: string | null; // quote per stock, decimal string
+  refPrice: string | null;
+  refSource: "feed" | "closed-feed" | "none";
+  feedUpdatedAt: number | null;
+  gapPips: number | null;
+  gapSide: "above" | "below" | "at" | null;
+  feeBuy: FeeQuote | null; // a small buy of the stock right now
+  feeSell: FeeQuote | null; // a small sell of the stock right now
+  liquidity: string;
+  tvlUsd: string | null;
+  volume24hUsd: string;
+  fees24hUsd: string;
+  gapFees24hUsd: string;
+  swaps24h: number;
+  halted: boolean;
+  fault: boolean;
+  createdAt: number | null;
+  vault: string | null;
+}
+
+export interface AssetRow {
+  symbol: string;
+  name: string;
+  token: string;
+  decimals: number;
+  kind: "stock" | "quote";
+  feed: string;
+  price: string | null;
+  updatedAt: number | null;
+  paused: boolean;
+  multiplier: string | null;
+  listed: boolean; // present and active in the on-chain registry
+}
+
+export interface Lookalike {
+  token: string;
+  symbol: string;
+  name: string;
+  imitates: string;
+  seenAt: number;
+  reason: string;
+}
+
+export interface SwapRow {
+  tx: string;
+  ts: number;
+  poolId: string;
+  side: "buy" | "sell";
+  amountStock: string;
+  amountQuote: string;
+  feePips: number;
+  gapPips: number;
+  session: string;
+}
+
+export interface TapeTick {
+  ts: number;
+  poolId: string;
+  pair: string;
+  session: string;
+  gapPips: number | null;
+  feeBuy: number | null;
+  feeSell: number | null;
+}
+
+export interface EpochInfo {
+  epoch: number;
+  start: number;
+  end: number;
+  totalVotes: string;
+  pools: { poolId: string; pair: string; votes: string; feesUsd: string; bribesUsd: string }[];
+}
+
+export interface Health {
+  ok: boolean;
+  engine: { startedAt: number; version: string; lastIndexedBlock: number | null; lastIndexedAt: number | null; chainHead: number | null };
+  keepers: { name: string; on: boolean; lastRunAt: number | null; lastOkAt: number | null; lastError: string | null }[];
+  feeds: { symbol: string; feed: string; updatedAt: number | null; liveAge: number | null; fresh: boolean }[];
+}
+
+export interface Contracts {
+  hook: string | null;
+  registry: string | null;
+  clock: string | null;
+  timelock: string | null;
+  lock: string | null;
+  voter: string | null;
+  distributor: string | null;
+  bribes: string | null;
+  splitter: string | null;
+  burnPot: string | null;
+}
+
+export interface EngineState {
+  updatedAt: number;
+  chainBlock: number | null;
+  clock: ClockReading | null;
+  pools: PoolRow[];
+  assets: AssetRow[];
+  lookalikes: Lookalike[];
+  recentSwaps: SwapRow[];
+  epoch: EpochInfo | null;
+  contracts: Contracts;
+  stats: { volume24hUsd: string; fees24hUsd: string; gapFees24hUsd: string; swaps24h: number; tvlUsd: string };
+}
