@@ -9,3 +9,4 @@ export * from "./tickmath.js";
 export * from "./uniswap.js";
 export * from "./constants.js";
 export * from "./router.js";
+export * from "./client.js";
