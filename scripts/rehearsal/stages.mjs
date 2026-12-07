@@ -1,7 +1,7 @@
 // The rehearsal, step by step. Each stage runs the real scripts against the local copy and checks the chain after.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { decodeEventLog, parseAbi } from "viem";
+import { createPublicClient, decodeEventLog, http, parseAbi } from "viem";
 import * as sdk from "../../packages/sdk/dist/index.js";
 
 export const T = {
@@ -141,6 +141,31 @@ export const pools = {
     const f2 = swapFeeOf(r2, ctx.env.PARITY_HOOK);
     check(ctx, "sell 0.1 SPY through the Universal Router", f2 && f2.total >= 500, f2 && `fee ${f2.total} pips`);
     ctx.results.push({ name: "flagship pool ids", ok: true, detail: JSON.stringify(ctx.pools) });
+  },
+};
+
+export const routing = {
+  name: "SDK quotes against the deployed contracts, and a two-hop NVDA to SPY swap through the Universal Router",
+  async run(ctx) {
+    const client = createPublicClient({ chain: sdk.robinhoodChain, transport: http(ctx.RPC) });
+    const parity = new sdk.Parity({ client });
+    const mk = (stock, sym) => {
+      const key = sdk.parityKey(stock, T.USDG, ctx.env.PARITY_HOOK);
+      return { id: sdk.poolIdOf(key), key, stock: sym, quote: "USDG", stockToken: stock.toLowerCase(), quoteToken: T.USDG.toLowerCase(), gapPips: 0, refPrice: null, poolPrice: null };
+    };
+    parity.setPools([mk(T.NVDA, "NVDA"), mk(T.SPY, "SPY")]);
+    const a = ctx.w.alice;
+    const single = await parity.quote({ sell: "USDG", buy: "NVDA", amount: "50", trader: a.address });
+    check(ctx, "SDK quote: V4Quoter amount and the hook's own fee", single.amountOut > 0n && single.hops[0].fee.total >= 500, `${single.amountOutText} NVDA, fee ${single.hops[0].fee.total} pips`);
+    const q = await parity.quote({ sell: "NVDA", buy: "SPY", amount: "1", trader: a.address });
+    check(ctx, "SDK routes NVDA to SPY through USDG", q.hops.length === 2, `${q.amountOutText} SPY expected`);
+    const approvals = await parity.approvals(a.address, T.NVDA, q.amountIn);
+    for (const t of approvals) sendData(ctx, a, t.to, t.data);
+    const tx = parity.prepareSwap(q, { slippageBps: 100, hopFloor: ctx.hopFloor ?? true });
+    const before = bal(ctx, T.SPY, a.address);
+    const r = sendData(ctx, a, tx.to, tx.data);
+    const got = bal(ctx, T.SPY, a.address) - before;
+    check(ctx, "two-hop swap through the Universal Router", r.status === "0x1" && got >= sdk.Parity.minOut(q, 100), `${sdk.formatFixed(got, 18)} SPY`);
   },
 };
 
@@ -316,10 +341,11 @@ export const votes = {
   },
 };
 
-const ALL = [core, pools, liquidity, vaults, token, votes];
+const ALL = [core, pools, routing, liquidity, vaults, token, votes];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
+  if (which === "routing") return [core, pools, routing];
   if (which === "liquidity") return [core, pools, liquidity];
   if (which === "vaults") return [core, pools, vaults];
   if (which === "token") return [core, token];
