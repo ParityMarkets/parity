@@ -132,3 +132,12 @@ export interface EngineState {
   contracts: Contracts;
   stats: { volume24hUsd: string; fees24hUsd: string; gapFees24hUsd: string; swaps24h: number; tvlUsd: string };
 }
+
+/** GET /api/account/:address */
+export interface AccountView {
+  positions: { tokenId: string; poolId: string; pair: string; tickLower: number; tickUpper: number; liquidity: string; amountStock: string; amountQuote: string; valueUsd: string | null; inRange: boolean }[];
+  vaults: { vault: string; poolId: string; pair: string; shares: string; valueUsd: string | null }[];
+  lock: { amount: string; end: number; power: string } | null;
+  votes: { poolId: string; pair: string; votes: string }[];
+  claimable: { kind: "fees" | "bribes"; epoch: number; poolId: string; pair: string; token: string; symbol: string; amount: string }[];
+}

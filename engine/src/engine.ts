@@ -11,6 +11,7 @@ import { LiveState, swapJson, type SwapJoin } from "./state.js";
 import { startApi, Stream, type Handler } from "./api/server.js";
 import { loadEarnings, refreshFromNasdaq, windowFor } from "./earnings.js";
 import { scanTokens, lookalikes } from "./registry/scanner.js";
+import { accountView, type AccountPart } from "./account.js";
 
 export interface Keeper {
   name: string;
@@ -29,6 +30,7 @@ export class Engine {
   keepers: Keeper[] = [];
   extraRoutes: [RegExp, Handler][] = [];
   extraState: (() => Record<string, unknown>)[] = [];
+  accountParts: AccountPart[] = [];
   server: Server | null = null;
   startedAt = Math.floor(Date.now() / 1000);
   lastIndexedAt: number | null = null;
@@ -94,6 +96,7 @@ export class Engine {
       [/^\/api\/tape$/, () => ({ ticks: (this.db.prepare("SELECT t.ts, t.pool_id AS poolId, t.session, t.gap AS gapPips, t.fee_buy AS feeBuy, t.fee_sell AS feeSell FROM ticks t ORDER BY t.ts DESC LIMIT 100").all() as { poolId: string }[]).reverse().map((t) => ({ ...t, pair: this.pairOf(t.poolId) })) })],
       [new RegExp(`^/api/pools/${id}$`), (_r, _u, m) => this.pool(m[1]!.toLowerCase())],
       [new RegExp(`^/api/pools/${id}/swaps$`), (_r, _u, m) => ({ swaps: this.swaps(m[1]!.toLowerCase(), 200) })],
+      [/^\/api\/account\/(0x[0-9a-fA-F]{40})$/, (_r, _u, m) => accountView(this.db, this.client, this.live, m[1]!.toLowerCase(), this.accountParts)],
       ...this.extraRoutes,
     ];
   }
