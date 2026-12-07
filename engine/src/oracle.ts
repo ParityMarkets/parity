@@ -63,7 +63,7 @@ export async function readAssets(client: PublicClient, assets: readonly ListedAs
     calls.push({ address: a.token, abi: STOCK_ABI, functionName: "paused" });
     calls.push({ address: a.token, abi: STOCK_ABI, functionName: "uiMultiplier" });
   }
-  const res = await client.multicall({ contracts: calls as never, allowFailure: true });
+  const res = (await client.multicall({ contracts: calls as never, allowFailure: true })) as unknown as { status: "success" | "failure"; result?: unknown }[];
   return assets.map((asset, i) => {
     const at = (k: number) => res[i * 5 + k] as { status: "success" | "failure"; result?: unknown };
     const round = (k: number) => (at(k).status === "success" ? (at(k).result as [bigint, bigint, bigint, bigint, bigint]) : null);

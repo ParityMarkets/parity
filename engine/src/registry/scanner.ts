@@ -10,7 +10,7 @@ export async function scanTokens(db: DB, client: Pick<PublicClient, "multicall">
   const rows = db.prepare("SELECT token FROM tokens WHERE seen_at IS NULL LIMIT ?").all(batch) as { token: `0x${string}` }[];
   if (!rows.length) return 0;
   const calls = rows.flatMap((r) => (["symbol", "name", "decimals"] as const).map((fn) => ({ address: r.token, abi: ERC20, functionName: fn })));
-  const res = await client.multicall({ contracts: calls as never, allowFailure: true });
+  const res = (await client.multicall({ contracts: calls as never, allowFailure: true })) as unknown as { status: "success" | "failure"; result?: unknown }[];
   const upd = db.prepare("UPDATE tokens SET symbol = ?, name = ?, decimals = ?, seen_at = ?, imitates = ?, reason = ? WHERE token = ?");
   rows.forEach((r, i) => {
     const get = (k: number) => (res[i * 3 + k]?.status === "success" ? res[i * 3 + k]!.result : null);

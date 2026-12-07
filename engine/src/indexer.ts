@@ -156,7 +156,7 @@ export class Indexer {
   private async onParityEvent(l: Log): Promise<void> {
     let ev: { eventName: string; args: Record<string, unknown> };
     try {
-      ev = decodeEventLog({ abi: PARITY_EVENTS as Abi, data: l.data, topics: l.topics as never }) as typeof ev;
+      ev = decodeEventLog({ abi: PARITY_EVENTS as Abi, data: l.data, topics: l.topics as never }) as unknown as typeof ev;
     } catch {
       return; // an event this engine does not know: kept out rather than guessed at
     }
