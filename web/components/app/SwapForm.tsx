@@ -120,6 +120,7 @@ export function SwapForm() {
     if (!quote || !wallet.address || !wallet.provider) return;
     setErr(null);
     setDone(null);
+    setStep("Checking what the wallet has approved.");
     try {
       const approvals = await parity.approvals(wallet.address, quote.sell.token, quote.amountIn);
       const tx = parity.prepareSwap(quote, { slippageBps: slip, now: await parity.chainTime().catch(() => undefined) });
