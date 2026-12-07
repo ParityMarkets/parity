@@ -1,0 +1,25 @@
+{
+  "name": "parity-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Parity on Robinhood Chain: market clock, rate tape, pools, quotes, swap preparation and practice mode for AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "parity-mcp": "./src/main.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "parity-sdk": "*",
+    "tsx": "4.23.15",
+    "viem": "2.58.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
