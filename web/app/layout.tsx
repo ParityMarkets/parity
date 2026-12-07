@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from "next/font/goog
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Live } from "@/components/Live";
+import { WalletProvider } from "@/components/Wallet";
 import { getState } from "@/lib/engine";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -41,9 +42,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <a className="skip" href="#main">Skip to content</a>
         <Live initial={state}>
-          <Header />
-          {children}
-          <Footer />
+          <WalletProvider>
+            <Header />
+            {children}
+            <Footer />
+          </WalletProvider>
         </Live>
       </body>
     </html>
