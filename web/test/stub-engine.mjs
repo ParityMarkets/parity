@@ -40,7 +40,7 @@ export const STATE = {
       vault: null,
     },
   ],
-  assets: [{ symbol: "NVDA", name: "NVIDIA", token: "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", decimals: 18, kind: "stock", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", price: "130.08", updatedAt: NOW - 120, paused: false, multiplier: "1.0018", listed: true }],
+  assets: [{ symbol: "USDG", name: "Global Dollar", token: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", decimals: 6, kind: "quote", feed: "0x61b7e5650328764b076a108eff5fa7282a1b9ad2", price: "1.0003", updatedAt: NOW - 300, paused: false, multiplier: null, listed: true }, { symbol: "NVDA", name: "NVIDIA", token: "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", decimals: 18, kind: "stock", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", price: "130.08", updatedAt: NOW - 120, paused: false, multiplier: "1.0018", listed: true }],
   lookalikes: [],
   recentSwaps: [],
   epoch: null,

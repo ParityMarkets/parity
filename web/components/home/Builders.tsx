@@ -20,7 +20,7 @@ const CODE: Record<Exclude<Tab, "tape">, string> = {
   sdk: [
     c("// quote a swap with the clock and the fee attached"),
     `${k("import")} { Parity } ${k("from")} ${s('"parity-sdk"')}`,
-    `${k("const")} parity = ${k("new")} Parity()`,
+    `${k("const")} parity = ${k("new")} Parity({ engineUrl })`,
     "",
     `${k("const")} quote = ${k("await")} parity.quote({`,
     `  sell: ${s('"USDG"')}, buy: ${s('"NVDA"')}, amount: ${s('"1000"')},`,
@@ -50,10 +50,10 @@ const CODE: Record<Exclude<Tab, "tape">, string> = {
     c("// same quotes, a practice balance, nothing at stake"),
     `${k("import")} { Practice } ${k("from")} ${s('"parity-sdk"')}`,
     "",
-    `${k("const")} p = ${k("new")} Practice({ USDG: ${s('"25000"')} })`,
+    `${k("const")} p = ${k("new")} Practice({ USDG: ${s('"25000"')} }, { engineUrl })`,
     `${k("await")} p.swap({ sell: ${s('"USDG"')}, buy: ${s('"SPY"')}, amount: ${s('"1000"')} })`,
     "",
-    `p.balances()  ${c("// { USDG: \"23999.5\", SPY: \"1.66...\" }")}`,
+    `p.balances()  ${c("// what the practice balance holds now")}`,
     `p.history()   ${c("// every fill with the fee it paid")}`,
   ].join("\n"),
 };
