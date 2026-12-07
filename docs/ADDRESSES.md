@@ -22,6 +22,7 @@ Sources:
 | StateView | `0xF3334192D15450CdD385c8B70e03f9A6bD9E673b` | U | code present |
 | Universal Router 2.1.2 | `0x204FAca1764B154221e35c0d20aBb3c525710498` | U | code 24 KB |
 | Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` | U | code present |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` | the standard Multicall3 deployment | code present, `getBlockNumber()` answers |
 | CREATE2 deployer | `0x4e59b44847b379578588920cA78FbF26c0B4956C` | the standard deterministic deployer | code present (69 bytes) |
 
 ## Tokens
