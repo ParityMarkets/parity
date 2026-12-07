@@ -97,7 +97,9 @@ export interface EpochInfo {
   start: number;
   end: number;
   totalVotes: string;
-  pools: { poolId: string; pair: string; votes: string; feesUsd: string; bribesUsd: string }[];
+  token: { address: string; symbol: string } | null;
+  pools: { poolId: string; pair: string; votes: string; fees: { token: string; symbol: string; amount: string }[]; bribes: { token: string; symbol: string; amount: string }[] }[];
+}];
 }
 
 export interface Health {
