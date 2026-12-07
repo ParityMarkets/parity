@@ -2,5 +2,37 @@
 src = "src"
 out = "out"
 libs = ["lib"]
+test = "test"
+script = "script"
+solc = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 2000
+via_ir = false
+bytecode_hash = "none"
+# fork tests read the calendar and fee vectors written by the SDK; scripts write address files
+fs_permissions = [{ access = "read", path = "./script" }, { access = "read", path = "./test/vectors" }, { access = "read-write", path = "./broadcast" }]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "v4-core/=lib/v4-periphery/lib/v4-core/src/",
+  "@uniswap/v4-core/=lib/v4-periphery/lib/v4-core/",
+  "v4-periphery/=lib/v4-periphery/",
+  "permit2/=lib/v4-periphery/lib/permit2/",
+  "solmate/=lib/v4-periphery/lib/v4-core/lib/solmate/",
+  "@openzeppelin/=lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/",
+]
+gas_limit = "3000000000"
 
-# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
+[fuzz]
+runs = 512
+
+[invariant]
+runs = 64
+depth = 60
+fail_on_revert = false
+
+[profile.ci.fuzz]
+runs = 2000
+
+[fmt]
+line_length = 120
