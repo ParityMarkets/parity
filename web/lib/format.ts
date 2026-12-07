@@ -1,4 +1,4 @@
-// Every number on the site goes through here. Amounts arrive as exact decimal strings or bigint base units and are
+// Every number on the site goes through here. Amounts arrive as exact decimal strings or bigint raw units and are
 // never pushed through floating point for arithmetic; floats are only used to pick a display precision.
 
 export function units(raw: bigint | string, decimals: number): string {
@@ -11,7 +11,7 @@ export function units(raw: bigint | string, decimals: number): string {
   return (neg ? "-" : "") + whole + (frac ? "." + frac : "");
 }
 
-/** Parse a decimal string into base units by its digits, rounding down past `decimals`. */
+/** Parse a decimal string into raw units by its digits, rounding down past `decimals`. */
 export function parseUnits(value: string, decimals: number): bigint | null {
   const v = value.trim();
   if (!/^\d*\.?\d*$/.test(v) || v === "" || v === ".") return null;

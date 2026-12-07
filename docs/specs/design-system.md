@@ -65,6 +65,6 @@ React pieces in `web/components`: `Header`, `Footer`, `Mark` (the one file to sw
 ## Rules
 
 - Grids align and cards in a row are the same height; nothing half filled.
-- Numbers always go through `web/lib/format.ts`; amounts are exact decimal strings or bigint base units.
+- Numbers always go through `web/lib/format.ts`; amounts are exact decimal strings or bigint raw units.
 - No left sidebar. Mobile: the nav folds into the burger under 1080 px; every grid collapses to one column under
   600 px; tables scroll sideways inside `.tbl-wrap`, never the page.
