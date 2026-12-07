@@ -10,6 +10,8 @@ export const robinhoodChain: Chain = defineChain({
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: [PUBLIC_RPC] } },
   blockExplorers: { default: { name: "Blockscout", url: EXPLORER } },
+  // the standard Multicall3 deployment, present on Robinhood Chain (docs/ADDRESSES.md)
+  contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11" } },
 });
 
 /** What a wallet needs for wallet_addEthereumChain. */

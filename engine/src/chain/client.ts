@@ -1,7 +1,7 @@
 // The engine's way to Robinhood Chain. Requests are spaced (the public node turns away bursts), retried with backoff on
 // 429/403 and dropped sockets, and tried against each configured node in turn: PARITY_RPC_URL first, then
 // PARITY_RPC_FALLBACK_URLS (comma separated), then the public node. Node URLs never reach a log line.
-import { createPublicClient, fallback, http, type PublicClient, type Transport } from "viem";
+import { createPublicClient, fallback, http, type Log, type PublicClient, type Transport } from "viem";
 import { PUBLIC_RPC, robinhoodChain } from "parity-sdk";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -13,7 +13,8 @@ export function rpcUrls(env = process.env): string[] {
 
 /** Strips node URLs (they can carry keys) out of an error message. */
 export function describeRpcError(e: unknown): string {
-  const msg = String((e as { shortMessage?: string })?.shortMessage || (e as Error)?.message || e);
+  const x = e as { shortMessage?: string; details?: string; message?: string; cause?: { message?: string } };
+  const msg = [x?.shortMessage, x?.details, x?.cause?.message].filter(Boolean).join(": ") || String(x?.message || e);
   return msg.replace(/https?:\/\/[^\s"')]+/g, "<node>").slice(0, 240);
 }
 
@@ -63,4 +64,17 @@ export async function getLogsSplit<T>(fetchRange: (from: bigint, to: bigint) => 
     }
     throw e;
   }
+}
+
+/** eth_getLogs with raw topics (viem's getLogs takes decoded events, not topic lists). Logs come back decoded into
+ *  viem's shape: block numbers and log indexes as numbers and bigint. */
+export async function rawGetLogs(
+  client: Pick<PublicClient, "request">,
+  args: { address?: `0x${string}` | `0x${string}`[]; fromBlock: bigint; toBlock: bigint; topics?: unknown },
+): Promise<Log[]> {
+  const res = (await client.request({
+    method: "eth_getLogs",
+    params: [{ address: args.address, topics: args.topics as never, fromBlock: `0x${args.fromBlock.toString(16)}`, toBlock: `0x${args.toBlock.toString(16)}` }],
+  } as never)) as (Omit<Log, "blockNumber" | "logIndex"> & { blockNumber: string; logIndex: string })[];
+  return res.map((l) => ({ ...l, blockNumber: BigInt(l.blockNumber), logIndex: Number(l.logIndex) }) as unknown as Log);
 }

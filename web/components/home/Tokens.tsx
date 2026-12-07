@@ -24,14 +24,14 @@ export function Tokens() {
         {fakes.map((f) => (
           <div className="lrow no" key={f.token}>
             <span className="tk">{f.symbol}</span>
-            <span className="nm">Imitates {f.imitates} <span className="num" style={{ fontSize: 13 }}>{shortAddr(f.token)}</span></span>
+            <span className="nm">Copies the {f.imitates} ticker, other contract <span className="num" style={{ fontSize: 13 }}>{shortAddr(f.token)}</span></span>
             <span className="st">Blocked</span>
           </div>
         ))}
       </div>
       <p className="note">
         {fakes.length
-          ? `The scanner has found ${state.lookalikes.length} lookalike ${state.lookalikes.length === 1 ? "token" : "tokens"} on Robinhood Chain. None of them can open a pool through the hook.`
+          ? `The scanner has found ${state.lookalikes.length} ${state.lookalikes.length === 1 ? "token" : "tokens"} on Robinhood Chain that copy a listed ticker or name. None of them can open a pool through the hook.`
           : "Every address above was read from Robinhood's asset list and checked on chain. A token that is not in the registry cannot open a pool through the hook."}
       </p>
     </div>
