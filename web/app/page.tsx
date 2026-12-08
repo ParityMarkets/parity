@@ -38,7 +38,7 @@ export default function Home() {
         <div className="wrap">
           <div className="sec-head">
             <div>
-              <div className="kicker mono" data-r=""><i></i>01 The problem</div>
+              <div className="kicker mono" data-r=""><b>01</b><i></i>The problem</div>
               <h2 data-r="" style={d(1)}>The token never sleeps. The market does.</h2>
             </div>
             <p className="sub" data-r="" style={d(2)}>Between the evening close and the next session, nobody is quoting the stock. The pool keeps trading anyway, at a price that is slowly going out of date.</p>
@@ -58,7 +58,7 @@ export default function Home() {
         <div className="wrap">
           <div className="sec-head">
             <div>
-              <div className="kicker mono" data-r=""><i></i>02 The fee</div>
+              <div className="kicker mono" data-r=""><b>02</b><i></i>The fee</div>
               <h2 data-r="" style={d(1)}>Low when the price is true. Sized to the gap when it is not.</h2>
             </div>
             <p className="sub" data-r="" style={d(2)}>Parity is a Uniswap v4 hook. Before each swap it reads the real price from Chainlink and checks a market clock. A fair trade keeps the low fee. A trade that takes a stale price pays for the gap it takes.</p>
@@ -73,7 +73,7 @@ export default function Home() {
       <section className="sec" id="tokens">
         <div className="wrap tok">
           <div>
-            <div className="kicker mono" data-r=""><i></i>03 Real tokens only</div>
+            <div className="kicker mono" data-r=""><b>03</b><i></i>Real tokens only</div>
             <h2 data-r="" style={d(1)}>If it is not the real stock token, it does not list.</h2>
             <p className="sub" data-r="" style={d(2)}>Parity lists Robinhood&apos;s own stock tokens with a Chainlink feed, paired with real USDG, and nothing else. The check lives in the hook, so a lookalike token cannot open a pool.</p>
           </div>
@@ -85,7 +85,7 @@ export default function Home() {
         <div className="wrap">
           <div className="vote">
             <div>
-              <div className="kicker mono" data-r=""><i></i>04 Lock and vote</div>
+              <div className="kicker mono" data-r=""><b>04</b><i></i>Lock and vote</div>
               <h2 data-r="" style={d(1)}>Lock for a week or a year. Vote where the fees go.</h2>
               <p className="sub" data-r="" style={{ ...d(2), marginTop: 24 }}>Lock the token for 1 to 52 weeks. Each epoch you vote on pools, and you earn the voter share of the swap fees those pools collect, with bribes on top.</p>
             </div>
@@ -103,7 +103,7 @@ export default function Home() {
         <div className="wrap">
           <div className="sec-head">
             <div>
-              <div className="kicker mono" data-r=""><i></i>05 For liquidity providers</div>
+              <div className="kicker mono" data-r=""><b>05</b><i></i>For liquidity providers</div>
               <h2 data-r="" style={d(1)}>Leave it overnight. It will be there in the morning.</h2>
             </div>
             <p className="sub" data-r="" style={d(2)}>Providing liquidity to a stock that closes should not need a night shift. Parity does the watching.</p>
@@ -133,7 +133,7 @@ export default function Home() {
         <div className="wrap">
           <div className="sec-head">
             <div>
-              <div className="kicker mono" data-r=""><i></i>06 For builders</div>
+              <div className="kicker mono" data-r=""><b>06</b><i></i>For builders</div>
               <h2 data-r="" style={d(1)}>Built to be read by people and by agents.</h2>
             </div>
             <p className="sub" data-r="" style={d(2)}>Everything the hook knows is open to your code. Quote a swap, read the clock, or hand the tools to an AI agent.</p>
@@ -145,10 +145,10 @@ export default function Home() {
       <section className="sec" id="faq" style={{ paddingTop: 0 }}>
         <div className="wrap faq">
           <div className="faq-l">
-            <div className="kicker mono" data-r=""><i></i>07 Questions</div>
+            <div className="kicker mono" data-r=""><b>07</b><i></i>Questions</div>
             <h2 data-r="" style={d(1)}>Asked before the bell.</h2>
           </div>
-          <div data-r="" style={d(1)}>
+          <div className="faq-list" data-r="" style={d(1)}>
             {FAQ.map((f, i) => (
               <details key={f.q} open={i === 0}>
                 <summary>{f.q}<i></i></summary>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { computeFee, DEFAULT_FEE_PARAMS as P, readClock, type Session } from "parity-sdk";
 
 type SimState = "regular" | "pre" | "after" | "overnight" | "weekend" | "earnings";
@@ -19,6 +19,34 @@ function inputsFor(s: SimState): { session: Session; closedSeconds: number; earn
 }
 
 const pc = (p: number) => (p / 10_000).toFixed(2) + "%";
+
+/** Eases a displayed number to its target, so a change of state reads as one movement. Jumps when the visitor
+ *  asks for reduced motion. */
+function useEased(target: number, ms = 420): number {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = target;
+      setV(target);
+      return;
+    }
+    const a = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      const x = a + (target - a) * e;
+      from.current = x;
+      setV(x);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
 
 /** The fee simulator. It runs the same function the hook charges (parity-sdk computeFee) on a swap that either
  *  closes the gap completely or pushes the price one percent further from the real price. */
@@ -54,6 +82,7 @@ export function FeeSim() {
   const parityKeeps = Math.max(0, edge - f.total);
   const parts = [f.low, f.gap, f.guard];
   const sum = parts.reduce((a, b) => a + b, 0) || 1;
+  const shown = useEased(f.total);
 
   return (
     <div className="panel" data-r="" style={{ ["--d" as string]: 1 }} id="sim">
@@ -77,7 +106,7 @@ export function FeeSim() {
         </div>
       </div>
       <div className="out">
-        <div className="out-n"><span>{(f.total / 10_000).toFixed(2)}</span><small>%</small></div>
+        <div className="out-n" aria-live="polite" aria-atomic="true"><span>{(shown / 10_000).toFixed(2)}</span><small>%</small></div>
         <div className="out-t">
           {f.gap > 0 ? (
             <><b>Gap fee.</b> On a 10,000 USDG swap, {usd} USDG goes to the pool instead of the trader taking the stale price.</>

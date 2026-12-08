@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_FEE_PARAMS, guardFor, liveWindow, nyParts, readClock, sessionAt, closedSince, isTradingDay, nyToUnix, closeSec, type Session } from "parity-sdk";
 import { HERO_BACKGROUND } from "@/lib/site";
 import { duration, pips } from "@/lib/format";
+import { sessionProgress } from "@/lib/clock";
 import { Arrow } from "../Icons";
 import { makeScene, type Light, type SceneHandle } from "./scene";
 
@@ -179,9 +180,11 @@ export function Hero() {
           </div>
         </div>
         <aside className={`read in ${cls}`} data-r="" style={{ ["--d" as string]: 4 }} aria-live="off">
-          <div className="read-time"><span>{c ? c.ny.time : "--:--:--"}</span><small>NEW YORK</small></div>
+          <div className="read-k mono"><span>New York</span><span>{c ? c.ny.date : "Market clock"}</span></div>
+          <div className="read-time"><span>{c ? c.ny.time : "--:--:--"}</span></div>
           <div className="read-state"><span className="dot"></span><span>{c ? c.label + (c.halfDay && c.session !== "closed" ? ", half day" : "") : "Market clock"}</span></div>
-          <div className="read-row"><span className="mono">{bell ? bell.l : "Opening bell"}</span><b>{bell ? bell.v : " "}</b></div>
+          <div className="read-prog" aria-hidden="true"><i style={{ ["--p" as string]: c ? sessionProgress(c.ts).toFixed(4) : 0 }} /></div>
+          <div className="read-row" style={{ borderTop: 0 }}><span className="mono">{bell ? bell.l : "Opening bell"}</span><b>{bell ? bell.v : " "}</b></div>
           <div className="read-row"><span className="mono">Fair swap</span><b>Low fee, {pips(DEFAULT_FEE_PARAMS.lowFee)}</b></div>
           <div className="read-row"><span className="mono">Stale-price swap</span><b>{c ? modeText(c.session, c.ts) : " "}</b></div>
         </aside>
