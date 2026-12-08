@@ -17,6 +17,8 @@ let stub, site, chrome;
 
 const POOL = "/pools/0x" + "ab".repeat(32);
 export const PAGES = ["/", "/app", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/api", "/legal/terms", "/nope"];
+// each homepage section told in full on a page of its own
+const SITE_PAGES = ["/problem", "/fee", "/tokens", "/lock-and-vote", "/liquidity", "/builders", "/faq"];
 const PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
 before(async () => {
@@ -40,7 +42,7 @@ after(async () => {
   stub?.server.close();
 });
 
-async function visit(path, { phone, dark }) {
+async function visit(path, { phone, dark, probe }) {
   const page = await chrome.page();
   const problems = [];
   const off = chrome.on((m) => {
@@ -60,9 +62,15 @@ async function visit(path, { phone, dark }) {
   await loaded;
   await new Promise((r) => setTimeout(r, 900));
   const { result } = await page.send("Runtime.evaluate", { expression: "JSON.stringify({sw:document.documentElement.scrollWidth,iw:window.innerWidth,theme:document.documentElement.getAttribute('data-theme'),h1:!!document.querySelector('h1'),text:document.body.innerText})", returnByValue: true });
+  let probed;
+  if (probe) {
+    const p = await page.send("Runtime.evaluate", { expression: `Promise.resolve(${probe}).then((v)=>JSON.stringify(v))`, awaitPromise: true, returnByValue: true });
+    if (p.exceptionDetails) problems.push("probe: " + (p.exceptionDetails.exception?.description || p.exceptionDetails.text));
+    else probed = JSON.parse(p.result.value);
+  }
   off();
   await chrome.send("Target.closeTarget", { targetId: page.targetId });
-  return { problems, ...JSON.parse(result.value) };
+  return { problems, ...JSON.parse(result.value), probe: probed };
 }
 
 for (const phone of [true, false]) {
@@ -103,3 +111,38 @@ for (const phone of [true, false]) {
     }
   });
 }
+
+// the site pages: both themes on a phone and a desktop, the open page marked in the header, nothing broken on show,
+// and the phone menu carrying the same pages
+for (const phone of [true, false]) {
+  test(`${phone ? "phone" : "desktop"}: every site page, both themes`, { skip }, async () => {
+    for (const path of SITE_PAGES) {
+      for (const dark of [false, true]) {
+        const r = await visit(path, { phone, dark, probe: `({on:[...document.querySelectorAll('.nav a.on')].map((a)=>a.getAttribute('href')),menu:[...document.querySelectorAll('.mnav a')].map((a)=>a.getAttribute('href')),nav:getComputedStyle(document.querySelector('.nav')).display,burger:getComputedStyle(document.querySelector('.burger')).display,hidden:[...document.querySelectorAll('[data-r]')].filter((e)=>e.getBoundingClientRect().top<innerHeight*0.5&&getComputedStyle(e).opacity==='0').length,final:!!document.querySelector('.final .btn-a[href="/app"]'),wide:[...document.querySelectorAll('main *')].filter((e)=>e instanceof HTMLElement&&e.getBoundingClientRect().right>innerWidth+1&&!e.closest('pre,.tbl-wrap,.subnav,.hero-photo,.tape')).map((e)=>e.className||e.tagName)})` });
+        const where = `${path} ${phone ? "phone" : "desktop"} ${dark ? "dark" : "light"}`;
+        assert.deepEqual(r.problems, [], `${where}: ${r.problems.join(" | ")}`);
+        assert.ok(r.sw <= r.iw + 1, `${where} scrolls sideways: ${r.sw} > ${r.iw}`);
+        assert.equal(r.theme, dark ? "dark" : "light", where);
+        assert.ok(r.h1, `${where} has no h1`);
+        const m = r.text.match(BROKEN);
+        assert.equal(m, null, `${where} shows ${m && m[0]}`);
+        assert.deepEqual(r.probe.on, [path], `${where}: the open page is marked in the header`);
+        assert.deepEqual(r.probe.menu.filter((h) => SITE_PAGES.includes(h)), SITE_PAGES, `${where}: the menu carries the pages`);
+        assert.equal(r.probe.nav, phone ? "none" : "flex", `${where}: the nav`);
+        assert.equal(r.probe.burger, phone ? "grid" : "none", `${where}: the menu button`);
+        assert.equal(r.probe.hidden, 0, `${where}: something in view never faded in`);
+        assert.deepEqual(r.probe.wide, [], `${where}: something runs past the right edge`);
+        assert.ok(r.probe.final, `${where}: no closing call`);
+      }
+    }
+  });
+}
+
+test("phone: the menu opens and leads from the homepage to a page", { skip }, async () => {
+  const r = await visit("/", { phone: true, dark: false, probe: `(async()=>{document.querySelector('.burger').click();await new Promise((r)=>setTimeout(r,900));const open=document.querySelector('.hdr').classList.contains('open');const a=document.querySelector('.mnav a[href="/fee"]');const box=a.getBoundingClientRect();a.click();await new Promise((r)=>setTimeout(r,1500));return {open,shown:box.height>0&&box.top<innerHeight,path:location.pathname,h1:document.querySelector('h1')?.innerText||'',closed:!document.querySelector('.hdr').classList.contains('open')}})()` });
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.probe.open && r.probe.shown, "the menu opens and shows the pages");
+  assert.equal(r.probe.path, "/fee");
+  assert.match(r.probe.h1, /The fee that knows what hour it is/);
+  assert.ok(r.probe.closed, "the menu closes after the tap");
+});

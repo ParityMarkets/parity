@@ -50,11 +50,116 @@ const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/
 
 const POOL = "/pools/0x" + "ab".repeat(32);
 const PAGES = ["/", "/app", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/clock", "/docs/contracts", "/docs/sdk", "/docs/mcp", "/docs/api", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/regions"];
+// each homepage section and the page that tells it in full: [route, homepage section id, words of its page head]
+const SITE_PAGES = [
+  ["/problem", "problem", "The token trades all week"],
+  ["/fee", "fee", "The fee that knows what hour it is"],
+  ["/tokens", "tokens", "If it is not the real stock token"],
+  ["/lock-and-vote", "vote", "Lock for a week or a year"],
+  ["/liquidity", "lps", "Leave it overnight"],
+  ["/builders", "builders", "Built to be read by people and by agents"],
+  ["/faq", "faq", "Asked before the bell"],
+];
+PAGES.push(...SITE_PAGES.map(([p]) => p));
+const block = (html, open) => {
+  const a = html.indexOf(open);
+  assert.ok(a >= 0, `no ${open}`);
+  return html.slice(a, html.indexOf(open.startsWith("<nav") ? "</nav>" : "</div>", a));
+};
+const hrefs = (part) => [...part.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-test("every homepage section the nav points at exists", async () => {
+test("the homepage keeps every section, and each one links to its full page", async () => {
   const { html } = await get("/");
   for (const id of ["hero", "problem", "fee", "tokens", "vote", "lps", "builders", "faq", "final"]) assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
-  for (const href of ["#problem", "#fee", "#tokens", "#vote", "#lps", "#builders", "#faq"]) assert.ok(html.includes(`href="${href}"`), `nav lacks ${href}`);
+  const more = [...html.matchAll(/<div class="more"[^>]*>[\s\S]*?<a class="btn-t" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(more, SITE_PAGES.map(([p]) => p), "one full-page link per section, in page order");
+  // the sections themselves are all still there: the figure, the simulator, the ledger, the calculator, the cards,
+  // the builders panel and the questions
+  for (const piece of ['class="fig', 'id="sim"', 'class="sched states"', 'class="ledger"', 'id="weeks"', 'class="cards"', 'class="build"', 'class="faq-list"', 'class="kept-line"']) assert.ok(html.includes(piece), `the homepage lost ${piece}`);
+  assert.equal((html.match(/<details/g) || []).length, 8, "the homepage shows its eight questions");
+  assert.ok(text(html).length > 9000, "the homepage got shorter");
+});
+
+test("the header links point to the pages, and the open page is marked", async () => {
+  const routes = SITE_PAGES.map(([p]) => p);
+  for (const p of ["/", ...routes]) {
+    const { html } = await get(p);
+    const nav = block(html, '<nav class="nav"');
+    assert.deepEqual(hrefs(nav), routes, `${p}: the header nav`);
+    const menu = block(html, '<div class="mnav"');
+    assert.deepEqual(hrefs(menu).filter((h) => routes.includes(h)), routes, `${p}: the phone menu`);
+    assert.ok(!/href="#/.test(nav) && !/href="\/#/.test(nav), `${p}: the header still links to an anchor`);
+    const on = [...nav.matchAll(/<a [^>]*>/g)].map((m) => m[0]).filter((a) => a.includes('aria-current="page"'));
+    if (p === "/") assert.equal(on.length, 0, "no page is marked on the homepage");
+    else {
+      assert.equal(on.length, 1, `${p}: one page is marked`);
+      assert.ok(on[0].includes(`href="${p}"`) && on[0].includes('class="on"'), `${p}: the marked link is its own`);
+      assert.ok(new RegExp(`<a [^>]*class="on"[^>]*href="${p}"|<a [^>]*href="${p}"[^>]*class="on"`).test(menu), `${p}: marked in the phone menu`);
+    }
+  }
+  // the app keeps its own sections in the header
+  const app = block((await get("/pools")).html, '<nav class="nav"');
+  assert.deepEqual(hrefs(app), ["/app", "/pools", "/vote", "/tape", "/practice", "/portfolio", "/docs"]);
+});
+
+test("every site page has its own head, share card, links onward, closing call and footer entry", async () => {
+  const titles = new Set();
+  const descriptions = new Set();
+  const home = (await get("/")).html;
+  for (const [p, , head] of SITE_PAGES) {
+    const { status, html } = await get(p);
+    assert.equal(status, 200, p);
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+    assert.match(title, / \| Parity$/, `${p} title: ${title}`);
+    titles.add(title);
+    const d = html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "";
+    assert.ok(d.length > 80 && d.length < 320, `${p} description is ${d.length} characters`);
+    descriptions.add(d);
+    assert.match(html, /property="og:image"[^>]*og\.png/, `${p} share card`);
+    assert.match(html, /name="twitter:image"[^>]*og\.png/, `${p} X card`);
+    assert.match(html, new RegExp(`rel="canonical" href="[^"]*${p}"`), `${p} canonical`);
+    const t = seen(html);
+    assert.ok(t.includes(head), `${p} page head`);
+    assert.equal((html.match(/<h1/g) || []).length, 1, `${p} has one h1`);
+    const onward = hrefs(block(html, '<nav class="onward"'));
+    assert.equal(onward.length, 3, `${p} links onward`);
+    assert.ok(!onward.includes(p), `${p} links onward to itself`);
+    const end = html.slice(html.indexOf('<section class="final"'), html.indexOf("<footer"));
+    assert.ok(end.includes('href="/app"') && end.includes("Launch app") && end.includes('href="/practice"') && end.includes("Try practice mode"), `${p} closing call`);
+    const footer = home.slice(home.indexOf("<footer"));
+    assert.ok(footer.includes(`href="${p}"`), `the footer lacks ${p}`);
+    const m = t.match(BROKEN);
+    assert.equal(m, null, `${p} shows ${m && m[0]}`);
+    assert.ok(html.length < 450_000, `${p} is ${html.length} bytes`);
+  }
+  assert.equal(titles.size, SITE_PAGES.length, "every title is its own");
+  assert.equal(descriptions.size, SITE_PAGES.length, "every description is its own");
+});
+
+test("the site pages carry the hook's own numbers and lead into the app", async () => {
+  const page = async (p) => { const r = await get(p); return { html: r.html, t: seen(r.html) }; };
+  const fee = await page("/fee");
+  for (const w of ["Pre-market", "After hours", "Overnight", "Closed", "Holiday", "The gap", "Earnings", "0.05%", "0.10%", "0.15%", "0.10% to 0.75%", "105.00 USDG", "84.00 USDG", "21.00 USDG"]) assert.ok(fee.t.includes(w), `/fee lacks ${w}`);
+  assert.ok(fee.html.includes('id="sim"') && fee.html.includes('id="week"') && fee.t.includes("Swap size, USDG"), "/fee has the expanded simulator and the week chart");
+  const problem = await page("/problem");
+  for (const w of ["168", "32.5", "120", "48", "0.58%", "0.75%", "145.00", "45.00"]) assert.ok(problem.t.includes(w), `/problem lacks ${w}`);
+  const tokens = await page("/tokens");
+  for (const a of ["0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", "0x117cc2133c37b721f49de2a7a74833232b3b4c0c", "0x5fc5360d0400a0fd4f2af552add042d716f1d168"]) assert.ok(tokens.t.includes(a), `/tokens lacks ${a}`);
+  const vote = await page("/lock-and-vote");
+  for (const w of ["1 to 52", "Thursday", "20%", "80%", "up to 4 ahead", "supply falls"]) assert.ok(vote.t.includes(w), `/lock-and-vote lacks ${w}`);
+  assert.ok(vote.html.includes('href="/vote"') && vote.html.includes('id="weeks"'), "/lock-and-vote has the calculator and leads into /vote");
+  const lp = await page("/liquidity");
+  for (const w of ["Gap fee", "Clock guard", "Sandwich guard", "Anti-snipe", "Managed vaults", "Kept for liquidity providers 5.32 USDG", "Weekend, 11 Dec"]) assert.ok(lp.t.includes(w), `/liquidity lacks ${w}`);
+  assert.ok(lp.html.includes('href="/lp"') && lp.html.includes(`href="${POOL}/gaps/2026-12-11"`) && lp.html.includes(`href="${POOL}/gaps"`), "/liquidity leads into /lp and the real replays");
+  const build = await page("/builders");
+  for (const w of ["parity-sdk", "market_clock", "GET /api/state", "EventSource"]) assert.ok(build.t.includes(w), `/builders lacks ${w}`);
+  for (const h of ["/docs/sdk", "/docs/mcp", "/docs/api", "/tape"]) assert.ok(build.html.includes(`href="${h}"`), `/builders lacks ${h}`);
+  const faq = await page("/faq");
+  const questions = (faq.html.match(/<details/g) || []).length;
+  assert.ok(questions >= 30, `/faq has ${questions} questions`);
+  assert.ok(faq.t.includes(`${questions} questions, sorted by topic`), "/faq counts its own questions");
+  for (const id of ["basics", "fee", "tokens", "liquidity", "vote", "control", "builders"]) assert.ok(faq.html.includes(`id="${id}"`) && faq.html.includes(`href="#${id}"`), `/faq lacks the ${id} topic`);
+  for (const q of (await get("/")).html.matchAll(/<summary>([^<]+)</g)) assert.ok(faq.html.includes(`<summary>${q[1]}<`), `/faq lacks the homepage question ${q[1]}`);
 });
 
 test("every page renders with the chrome, no em dashes and no forbidden words", async () => {
