@@ -28,7 +28,7 @@ export default function McpDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>MCP server</h1>
+      <h1>MCP server</h1>
       <p>An agent can read everything the hook knows and prepare swaps through the Model Context Protocol. The server holds no keys: <code>prepare_swap</code> returns unsigned transactions for a wallet to sign, so nothing moves without the wallet&apos;s owner.</p>
       <h2>Run it</h2>
       <pre><code>{CONFIG}</code></pre>

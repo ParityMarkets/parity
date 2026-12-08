@@ -8,7 +8,7 @@ export default function FeeDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>The fee</h1>
+      <h1>The fee</h1>
       <p>Rates are in pips, the unit Uniswap v4 uses: 1,000,000 pips is 100%. The same formula runs in the hook (<code>FeeMath.sol</code>) and in the SDK (<code>computeFee</code>), and the two are checked against each other on 300 inputs.</p>
 
       <h2>Inputs</h2>

@@ -6,8 +6,8 @@ export default function Terms() {
   return (
     <>
       <div className="kicker mono"><i></i>Legal</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Terms of use</h1>
-      <p>Last updated 7 December 2026.</p>
+      <h1>Terms of use</h1>
+      <p className="updated">Last updated 7 December 2026</p>
 
       <h2>What Parity is</h2>
       <p>Parity is open source software: smart contracts on Robinhood Chain, this website, an engine that reads the chain, a software development kit and an MCP server. The website is an interface to contracts that anyone can call directly. Using any part of it means you accept these terms.</p>

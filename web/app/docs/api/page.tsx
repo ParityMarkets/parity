@@ -28,7 +28,7 @@ export default function ApiDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>API</h1>
+      <h1>API</h1>
       <p>The engine indexes Robinhood Chain and serves what it knows as JSON. Every endpoint is a GET, open to any origin, with a per-address budget. Rates are in pips (1,000,000 = 100%); amounts are decimal strings.</p>
       <h2>Endpoints</h2>
       <table>

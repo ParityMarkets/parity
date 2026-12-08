@@ -39,7 +39,7 @@ export default function SdkDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>SDK</h1>
+      <h1>SDK</h1>
       <p><code>parity-sdk</code> is the TypeScript the site itself runs on: the market clock and fee formula (identical to the contracts), verified addresses, every Parity ABI, quotes, Universal Router swaps, liquidity and practice mode. It reads and prepares; your wallet signs.</p>
       <h2>Quote and swap</h2>
       <pre><code>{QUOTE}</code></pre>

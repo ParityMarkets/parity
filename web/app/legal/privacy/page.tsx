@@ -6,8 +6,8 @@ export default function Privacy() {
   return (
     <>
       <div className="kicker mono"><i></i>Legal</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Privacy</h1>
-      <p>Last updated 7 December 2026.</p>
+      <h1>Privacy</h1>
+      <p className="updated">Last updated 7 December 2026</p>
 
       <h2>No accounts, no tracking</h2>
       <p>Parity has no accounts and no sign-up. The site sets no cookies and runs no analytics or advertising scripts.</p>

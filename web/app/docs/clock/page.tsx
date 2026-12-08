@@ -9,7 +9,7 @@ export default function ClockDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Market clock</h1>
+      <h1>Market clock</h1>
       <p>The hook works out the session from the block&apos;s own timestamp: New York time with daylight saving, weekends and the exchange calendar stored in <code>MarketClock</code>. Nothing has to arrive on time for it to be right.</p>
 
       <h2>Sessions</h2>

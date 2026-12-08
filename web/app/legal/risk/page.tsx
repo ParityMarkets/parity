@@ -6,7 +6,7 @@ export default function Risk() {
   return (
     <>
       <div className="kicker mono"><i></i>Legal</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Risks</h1>
+      <h1>Risks</h1>
       <p>Everything below can lose you money. None of it is a full list.</p>
 
       <h2>Smart contracts</h2>

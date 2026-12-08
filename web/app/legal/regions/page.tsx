@@ -6,7 +6,7 @@ export default function Regions() {
   return (
     <>
       <div className="kicker mono"><i></i>Legal</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Regions</h1>
+      <h1>Regions</h1>
 
       <h2>Stock tokens are not offered everywhere</h2>
       <p>Stock tokens are issued by Robinhood to eligible customers under its own terms, and are not offered in every country. In some places, including the United States, stock tokens may not be offered, sold or traded to you at all, and holding or trading them may be restricted.</p>

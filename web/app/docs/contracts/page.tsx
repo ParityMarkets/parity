@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Contracts", description: "Parity's c
 const EXPLORER = "https://robinhoodchain.blockscout.com/address/";
 
 function Addr({ a }: { a: string }) {
-  return <a className="num" href={EXPLORER + a} target="_blank" rel="noopener" style={{ fontSize: 13 }}>{a}</a>;
+  return <a className="num" href={EXPLORER + a} target="_blank" rel="noopener">{a}</a>;
 }
 
 export default async function ContractsDoc() {
@@ -26,7 +26,7 @@ export default async function ContractsDoc() {
   return (
     <>
       <div className="kicker mono"><i></i>Docs</div>
-      <h1 style={{ fontSize: "clamp(40px,5vw,64px)", lineHeight: 1 }}>Contracts</h1>
+      <h1>Contracts</h1>
       <p>Every contract is verified source on Robinhood Chain. None is upgradeable: a new version is a new deployment, and liquidity moves only when its owners move it.</p>
 
       <h2>Parity</h2>
@@ -34,7 +34,7 @@ export default async function ContractsDoc() {
         <thead><tr><th>Contract</th><th>Address</th><th>Does</th></tr></thead>
         <tbody>
           {parity.map(([n, a, d]) => (
-            <tr key={n}><td>{n}</td><td>{a ? <Addr a={a} /> : "not deployed yet"}</td><td>{d}</td></tr>
+            <tr key={n}><td>{n}</td><td>{a ? <Addr a={a} /> : <span className="faint">not deployed yet</span>}</td><td>{d}</td></tr>
           ))}
         </tbody>
       </table>
