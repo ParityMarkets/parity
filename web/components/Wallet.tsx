@@ -16,14 +16,23 @@ interface WalletValue {
 const Ctx = createContext<WalletValue>({ address: null, chainOk: false, provider: null, error: null, connect: async () => {}, switchChain: async () => {}, disconnect: () => {} });
 export const useWallet = () => useContext(Ctx);
 
+const REMEMBER = "parity-wallet";
+
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<`0x${string}` | null>(null);
   const [chainOk, setChainOk] = useState(false);
   const [provider, setProvider] = useState<Eip1193 | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // a wallet that already trusts this site reconnects quietly; no prompt is ever opened on load
+  // The page never touches the wallet on load for a visitor who has not connected here: some wallets (Phantom
+  // among them) open a window on ANY request, even the silent eth_accounts. Only after a visitor has pressed
+  // Connect once (remembered in this browser) does a reload reconnect quietly.
   useEffect(() => {
+    let remembered = false;
+    try {
+      remembered = localStorage.getItem(REMEMBER) === "1";
+    } catch {}
+    if (!remembered) return;
     const p = injected();
     if (!p) return;
     let alive = true;
@@ -56,6 +65,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setError(null);
     const r = await connectWallet();
     if (r.kind === "connected") {
+      try {
+        localStorage.setItem(REMEMBER, "1");
+      } catch {}
       setProvider(injected());
       setAddress(r.address);
       setChainOk(r.chainOk);
@@ -69,6 +81,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
+    try {
+      localStorage.removeItem(REMEMBER);
+    } catch {}
     setAddress(null);
     setProvider(null);
   }, []);
