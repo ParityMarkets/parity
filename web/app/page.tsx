@@ -12,6 +12,7 @@ import { Reveal } from "@/components/home/Reveal";
 import { StatesTable } from "@/components/home/States";
 import { Tape } from "@/components/home/Tape";
 import { Tokens } from "@/components/home/Tokens";
+import { WeekChart } from "@/components/home/WeekChart";
 import { pips } from "@/lib/format";
 
 const d = (n: number) => ({ ["--d" as string]: n });
@@ -32,6 +33,7 @@ export default function Home() {
     <main id="main">
       <Reveal />
       <Hero />
+      <Boundary label="The week chart"><WeekChart /></Boundary>
       <Boundary label="The rate tape"><Tape /></Boundary>
 
       <section className="sec" id="problem">

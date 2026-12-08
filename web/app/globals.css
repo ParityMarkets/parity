@@ -281,29 +281,37 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color
 .toast a{text-decoration:underline}
 
 /* ---------- homepage ---------- */
-.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;padding-top:var(--hh);isolation:isolate;
+.hero{position:relative;display:flex;flex-direction:column;padding-top:var(--hh);isolation:isolate;overflow:hidden;
   background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--amber) 9%,var(--bg)) 46%,var(--bg) 78%)}
-.hero.has-image{background:none}
-/* the owner's own image, when NEXT_PUBLIC_HERO_IMAGE is set: a layer behind the clock and the fee chart */
+.hero.has-image,.hero.has-photo{background:none}
+.hero.has-image{min-height:100svh}
+/* the owner's own image, when NEXT_PUBLIC_HERO_IMAGE is set: a layer behind the clock */
 .hero-image{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center}
 .hero-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 62%,transparent) 0,color-mix(in srgb,var(--bg) 12%,transparent) 42%,color-mix(in srgb,var(--bg) 78%,transparent) 100%)}
 /* the default background: the shoreline photographs, dawn in the light theme and blue hour in the dark. Both are
-   in the page and the theme attribute picks one, so the toggle swaps them at once. The page colour fades in from
-   the top and the bottom, so a photograph has no edge against the page. */
-.hero-photo{position:absolute;inset:0;z-index:-1;display:block;overflow:hidden}
-.hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:80% 60%}
-.hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 82%,transparent) 9%,color-mix(in srgb,var(--bg) 0%,transparent) 30%,color-mix(in srgb,var(--bg) 0%,transparent) 66%,color-mix(in srgb,var(--bg) 78%,transparent) 88%,var(--bg) 100%)}
+   in the page and the theme attribute picks one, so the toggle swaps them at once.
+   A photograph is never zoomed: it spans the full width at its own aspect ratio and sits on the bottom edge of its
+   section. --ph is its height. Its sky lies behind the lower part of the text; the section keeps the part with the
+   posts (--posts, the share of the height from the post tops down) free below the text, so no text is on a post.
+   A mask fades the top edge into the page colour, and the bottom edge into the next section. */
+.hero,.final{--ar:calc(821 / 1915);--posts:.44;--ph:calc(100vw * var(--ar));--clear:calc(var(--ph) * var(--posts) + clamp(20px,2.6vw,44px))}
+.hero-photo{position:absolute;left:0;right:0;bottom:0;height:var(--ph);z-index:-1;display:block;overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 38%,#000 90%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 38%,#000 90%,transparent 100%)}
+.hero-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .hero-photo.night,[data-theme="dark"] .hero-photo.day{display:none}
+/* .night is also the name of the LP section further down; its padding and background must not reach the photograph */
+.hero-photo.night{padding:0;background:none}
 [data-theme="dark"] .hero-photo.night{display:block}
 /* the closing photograph keeps its posts on the left; in the dark theme a navy wash turns the afternoon to dusk */
-.hero-photo.closing img{object-position:22% 100%}
-.hero-photo.closing::after{background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 72%,transparent) 20%,color-mix(in srgb,var(--bg) 0%,transparent) 50%,color-mix(in srgb,var(--bg) 0%,transparent) 86%,var(--bg) 100%)}
 [data-theme="dark"] .hero-photo.closing::before{content:"";position:absolute;inset:0;background:#3A4E96;mix-blend-mode:multiply}
-[data-theme="dark"] .hero-photo.closing::after{background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 78%,transparent) 22%,color-mix(in srgb,var(--bg) 46%,transparent) 52%,color-mix(in srgb,var(--bg) 30%,transparent) 80%,var(--bg) 100%)}
+[data-theme="dark"] .hero-photo.closing::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 62%,transparent) 0,color-mix(in srgb,var(--bg) 34%,transparent) 55%,color-mix(in srgb,var(--bg) 22%,transparent) 100%)}
+/* portrait and narrow screens get the tall cut (TALL_MEDIA in lib/site.ts), whose posts start lower */
 @media (max-width:760px),(orientation:portrait){
-  .hero-photo img{object-position:76% 50%}
-  .hero-photo.closing img{object-position:30% 100%}
+  .hero,.final{--ar:calc(1672 / 941);--posts:.36}
 }
+/* never shorter than the photograph, so its faded top edge is always inside the section */
+.hero.has-photo{padding-bottom:var(--clear);min-height:var(--ph)}
+.final:has(.hero-photo){min-height:var(--ph)}
 .hero>.wrap,.final>.wrap{width:100%}
 .hero-top{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:56px;align-items:end;padding-top:clamp(40px,8vh,96px)}
 .eyebrow{display:flex;align-items:center;gap:12px;color:var(--muted);margin-bottom:26px}
@@ -320,8 +328,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color
 .read-state{display:flex;align-items:center;gap:10px;margin:14px 0 18px;font-family:var(--serif);font-size:26px;line-height:1.1}
 .read-prog{height:1px;background:var(--hair);margin-bottom:0;position:relative}
 .read-prog i{position:absolute;inset:0;background:var(--amber);transform-origin:left;transform:scaleX(var(--p,0));transition:transform 1s linear}
-.hero-band{flex:1 1 auto;min-height:clamp(210px,31vh,330px)}
-.hero-chart{padding-bottom:34px}
+/* the week chart: its own section under the hero, on the plain page colour */
+.week-sec{padding:clamp(56px,7vw,104px) 0;background:var(--bg)}
 .ch-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 28px;margin-bottom:10px}
 .legend{display:flex;flex-wrap:wrap;gap:8px 22px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:8px;font-size:11px}
@@ -469,7 +477,8 @@ details[open] p{animation:lift .8s var(--ease)}
 @keyframes lift{from{opacity:0;filter:blur(5px);transform:translateY(-6px)}to{opacity:1;filter:none;transform:none}}
 
 /* final */
-.final{position:relative;min-height:min(820px,100svh);display:flex;align-items:flex-start;justify-content:center;text-align:center;isolation:isolate;padding:clamp(90px,11vw,150px) 0 300px;
+.final{position:relative;display:flex;align-items:flex-start;justify-content:center;text-align:center;isolation:isolate;overflow:hidden;padding:clamp(90px,11vw,150px) 0 var(--clear)}
+.final:not(:has(.hero-photo)){min-height:min(820px,100svh);padding-bottom:300px;
   background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--amber) 10%,var(--bg)) 60%,var(--bg) 100%)}
 .final h2{font-size:clamp(46px,7.4vw,112px);line-height:.96;letter-spacing:-.024em;margin-bottom:24px}
 .final .sub{margin:0 auto 36px}
@@ -652,7 +661,6 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   .mbar-time small,.mbar-item{display:none}
   .mbar-r{padding-left:10px}
   .read-time{font-size:34px}
-  .hero-band{min-height:230px}
   .legend .l2{display:none}
   .seg button{padding:0 9px;font-size:10px}
   .panel{padding:24px 20px}
@@ -674,7 +682,6 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   .term pre{font-size:12px;padding:20px 16px}
   .term{min-height:340px}
   details p{padding-right:0}
-  .final{padding-bottom:240px}
   .btn{height:44px}
   .ft{grid-template-columns:1fr 1fr}
   .grid2,.grid3,.grid4{grid-template-columns:minmax(0,1fr)}

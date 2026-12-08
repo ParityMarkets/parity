@@ -21,7 +21,7 @@ export const SITE = {
  *    dawn cut in the light theme and a blue-hour cut in the dark theme, and the late-afternoon cut behind the
  *    closing section.
  *  - any other value is an image path in /public that replaces them all.
- *  The clock and the fee chart always stay on top. */
+ *  The clock always stays on top; the week chart has its own section under the hero. */
 export const HERO_BACKGROUND: "photo" | `/${string}` = (process.env.NEXT_PUBLIC_HERO_IMAGE as `/${string}`) || "photo";
 
 export interface PhotoSet {
