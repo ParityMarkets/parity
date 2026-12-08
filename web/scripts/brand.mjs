@@ -17,9 +17,9 @@ const AMBER = "#F2A93B";
 const MUTED = "#555A6B";
 
 const font = (f) => opentype.parse(readFileSync(join(WEB, "brand", "fonts", f)).buffer);
-const serif = font("InstrumentSerif-Regular.ttf");
-const serifI = font("InstrumentSerif-Italic.ttf");
-const mono = font("IBMPlexMono-Regular.ttf");
+const serif = font("Newsreader-Regular.ttf");
+const serifI = font("Newsreader-Italic.ttf");
+const mono = font("SplineSansMono-Regular.ttf");
 
 // the mark's inner shapes, re-coloured per background
 const markSvg = readFileSync(join(WEB, "brand", "mark.svg"), "utf8");
@@ -53,8 +53,9 @@ function glyphs(f, str, x, y, size, spacing) {
   }
   return { d, w: cx - x - spacing };
 }
+// nonzero: the variable-born fonts keep overlapping contours, which evenodd would punch holes through
 function text(f, str, x, y, size, fill, spacing = 0) {
-  return glyphs(f, str, x, y, size, spacing).d.map((d) => (d ? `<path d="${d}" fill="${fill}" fill-rule="evenodd"/>` : "")).join("");
+  return glyphs(f, str, x, y, size, spacing).d.map((d) => (d ? `<path d="${d}" fill="${fill}" fill-rule="nonzero"/>` : "")).join("");
 }
 const width = (f, s, size, spacing = 0) => glyphs(f, s, 0, 0, size, spacing).w;
 

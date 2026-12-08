@@ -18,15 +18,15 @@ default) and a `[data-theme="dark"]` block that redefines them. Components are p
 | `--card`, `--card-solid` | translucent paper | translucent ink | panels |
 | `--deep*` | | | the night section on the homepage |
 
-Fonts (self-hosted through `next/font`): Instrument Serif for headings and big numbers, Instrument Sans for text,
-IBM Plex Mono for labels, figures and code. Labels are mono, 10.5 to 12 px, uppercase, letter-spaced `.09em`.
+Fonts (self-hosted through `next/font`): Newsreader for headings and big numbers, Schibsted Grotesk for text,
+Spline Sans Mono for labels, figures and code. Labels are mono, 10.5 to 12 px, uppercase, letter-spaced `.09em`.
 
 Spacing is one scale, `--s1` to `--s10` (4, 8, 12, 16, 24, 32, 48, 64, 96, 128 px). Type is one scale, `--t-label`
 to `--t-h1`. Radii: `--r1` 4, `--r2` 8, `--r3` 14 px and `--pill`. `--pad` 32 px (20 px under 600 px), `--max` 1240 px
 content width, `--hh` header height, sections `clamp(96px,12vw,168px)`. Easing: `--ease` `cubic-bezier(.2,.7,.2,1)`.
 
 Rules carry the structure, not boxes: `--rule` (the text colour, 1 px) opens a block, `--line` and `--hair` divide
-inside it. Every figure is IBM Plex Mono with tabular lining numerals; words in a figure slot use `.w` (serif).
+inside it. Every figure is Spline Sans Mono with tabular lining numerals; words in a figure slot use `.w` (serif).
 
 ## Contrast (WCAG, measured)
 
