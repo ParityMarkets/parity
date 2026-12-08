@@ -43,18 +43,38 @@ export interface NavItem {
   label: string;
 }
 
-/** Sections of the homepage, in page order. The smoke test checks every id exists. */
-export const HOME_SECTIONS: NavItem[] = [
-  { href: "#problem", label: "Problem" },
-  { href: "#fee", label: "The fee" },
-  { href: "#tokens", label: "Tokens" },
-  { href: "#vote", label: "Lock and vote" },
-  { href: "#lps", label: "For LPs" },
-  { href: "#builders", label: "Builders" },
-  { href: "#faq", label: "FAQ" },
+/** The site's pages, in the order the homepage shows them. Each one is a section of the homepage (`id`, checked by
+ *  the smoke test) and a page of its own (`href`) that tells the whole story. The header links to the pages. */
+export interface SitePage extends NavItem {
+  id: string; // the homepage section
+  n: string; // folio number
+  title: string; // the page's name in running text
+  line: string; // one line for the links onward
+}
+export const SITE_PAGES: SitePage[] = [
+  { href: "/problem", id: "problem", n: "01", label: "Problem", title: "The problem", line: "What a closed market costs the people who provide liquidity." },
+  { href: "/fee", id: "fee", n: "02", label: "The fee", title: "The fee", line: "Every session, the live clock, the simulator and one swap line by line." },
+  { href: "/tokens", id: "tokens", n: "03", label: "Tokens", title: "Real tokens", line: "The verified stock tokens, their contracts and how a token gets listed." },
+  { href: "/lock-and-vote", id: "vote", n: "04", label: "Lock and vote", title: "Lock and vote", line: "Locks, weight, weekly epochs, voter fees, bribes and the burn." },
+  { href: "/liquidity", id: "lps", n: "05", label: "For LPs", title: "For liquidity providers", line: "The four protections, managed vaults and what stale prices paid you." },
+  { href: "/builders", id: "builders", n: "06", label: "Builders", title: "For builders", line: "The SDK, the MCP server for agents, the API and the rate tape." },
+  { href: "/faq", id: "faq", n: "07", label: "FAQ", title: "Questions", line: "Every question, sorted by topic." },
 ];
+export const sitePage = (href: string): SitePage => SITE_PAGES.find((p) => p.href === href)!;
 
-/** The app's sections, shown in the header on every page that is not the homepage. */
+/** Title, description and share card of one page. A page's own openGraph replaces the layout's, so the card is
+ *  named here again. */
+export function pageMeta(path: string, title: string, description: string) {
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website" as const, siteName: "Parity", url: path, title: `${title} | Parity`, description, images: [{ url: "/og.png", width: 1200, height: 630, alt: "Parity" }] },
+    twitter: { card: "summary_large_image" as const, title: `${title} | Parity`, description, images: ["/og.png"] },
+  };
+}
+
+/** The app's sections, shown in the header on the app's own pages. */
 export const APP_SECTIONS: NavItem[] = [
   { href: "/app", label: "Swap" },
   { href: "/pools", label: "Pools" },
@@ -66,8 +86,8 @@ export const APP_SECTIONS: NavItem[] = [
 ];
 
 export const FOOTER = [
-  { title: "Product", links: [{ href: "/app", label: "Swap" }, { href: "/pools", label: "Pools" }, { href: "/lp", label: "For LPs" }, { href: "/vote", label: "Lock and vote" }] },
-  { title: "Build", links: [{ href: "/docs/sdk", label: "SDK" }, { href: "/docs/mcp", label: "MCP server" }, { href: "/docs/api", label: "API" }, { href: "/tape", label: "Rate tape" }] },
-  { title: "Parity", links: [{ href: "/docs/fee", label: "How the fee works" }, { href: "/status", label: "Status" }, { href: "/practice", label: "Practice mode" }, { href: "/legal/risk", label: "Risks" }] },
-  { title: "Legal", links: [{ href: "/legal/terms", label: "Terms" }, { href: "/legal/privacy", label: "Privacy" }, { href: "/legal/regions", label: "Regions" }] },
+  { title: "Parity", links: [{ href: "/problem", label: "The problem" }, { href: "/fee", label: "The fee" }, { href: "/tokens", label: "Real tokens" }, { href: "/lock-and-vote", label: "How voting works" }, { href: "/liquidity", label: "How LPs are protected" }, { href: "/faq", label: "FAQ" }] },
+  { title: "Product", links: [{ href: "/app", label: "Swap" }, { href: "/pools", label: "Pools" }, { href: "/lp", label: "For LPs" }, { href: "/vote", label: "Lock and vote" }, { href: "/practice", label: "Practice mode" }, { href: "/status", label: "Status" }] },
+  { title: "Build", links: [{ href: "/builders", label: "For builders" }, { href: "/docs/sdk", label: "SDK" }, { href: "/docs/mcp", label: "MCP server" }, { href: "/docs/api", label: "API" }, { href: "/tape", label: "Rate tape" }, { href: "/docs/fee", label: "Fee reference" }] },
+  { title: "Legal", links: [{ href: "/legal/terms", label: "Terms" }, { href: "/legal/privacy", label: "Privacy" }, { href: "/legal/regions", label: "Regions" }, { href: "/legal/risk", label: "Risks" }] },
 ];

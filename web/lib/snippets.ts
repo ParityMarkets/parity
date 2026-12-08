@@ -1,0 +1,88 @@
+// The code and the lists the docs and the builders page both show, kept in one place so the two never drift apart.
+
+export const QUOTE = `import { Parity } from "parity-sdk";
+
+const parity = new Parity({ engineUrl: "https://<engine host>/api" });
+
+const quote = await parity.quote({ sell: "USDG", buy: "NVDA", amount: "1000", trader });
+quote.amountOutText; // what the V4 quoter says comes out
+quote.hops[0].fee;   // { total, low, gap, guard, launch, reversal, fault, session, ... } from the hook
+
+const approvals = await parity.approvals(trader, quote.sell.token, quote.amountIn);
+const swap = parity.prepareSwap(quote, { slippageBps: 50 });
+// send approvals, then swap, from the trader's wallet
+
+const week = await parity.kept("week");            // kept for LPs this week, per pool and in total, in USDG
+const closures = await parity.gaps(poolId);         // the pool's closures, newest first
+const replay = await parity.gap(poolId, "2026-12-11"); // one closure, from the close to the open`;
+
+export const CLOCK = `import { readClock, computeFee } from "parity-sdk";
+
+const c = readClock(Math.floor(Date.now() / 1000));
+c.session;   // "regular" | "pre" | "after" | "overnight" | "closed"
+c.nextOpen;  // unix seconds
+
+computeFee({ session: "closed", closedSeconds: 48 * 3600, reference: false, earnings: false, fault: false,
+  gapPrePips: 30_000, gapPostPips: 0, toward: true, crosses: false, reversalPips: 0, sinceLaunch: 1e9 });`;
+
+export const LIQ = `import { buildMint, buildRemove, rangeFor, pairedAmount } from "parity-sdk";
+
+const { tickLower, tickUpper } = rangeFor(tick, 10, "10"); // about ±10% around the price
+const usdg = pairedAmount(sqrtPriceX96, tickLower, tickUpper, nvdaAmount, stockIs0);
+const mint = buildMint({ key, sqrtPriceX96, tickLower, tickUpper, amount0, amount1, recipient, deadline });`;
+
+export const PRACTICE = `import { Practice } from "parity-sdk";
+
+const p = new Practice({ USDG: "25000" }, { engineUrl: "https://<engine host>/api" });
+await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
+p.balances();`;
+
+export const CONFIG = `{
+  "mcpServers": {
+    "parity": {
+      "command": "npx",
+      "args": ["tsx", "packages/mcp/src/main.ts"],
+      "env": { "PARITY_ENGINE_URL": "https://<engine host>/api" }
+    }
+  }
+}`;
+
+export const TOOLS: [string, string][] = [
+  ["market_clock", "The New York session now, when it changes, the next open and close."],
+  ["pools", "Every pool: real price, pool price, gap, fee each way now."],
+  ["rate_tape", "The latest changes of each pool's gap and fees."],
+  ["quote", "Amount out, route and every part of the fee for a swap."],
+  ["prepare_swap", "Unsigned transactions for the approvals and the swap, with a minimum out."],
+  ["fee_model", "The fee formula on chosen inputs."],
+  ["kept_for_lps", "What stale-price swaps paid liquidity providers, per pool and in total, by range."],
+  ["gap_replay", "A pool's market closures, or one closure replayed from the close to the open."],
+  ["practice_swap", "A swap with the session's practice balance at live prices."],
+  ["practice_balance", "The practice balance, its value and its history."],
+  ["listed_tokens", "The real tokens Parity accepts, with verified addresses."],
+];
+
+export const ROUTES: [string, string][] = [
+  ["GET /api/state", "Everything the site shows: clock, pools, assets, recent swaps, epoch, vaults, contracts, 24 h totals."],
+  ["GET /api/pools", "Every pool with real price, pool price, gap and the fee each way now."],
+  ["GET /api/pools/:id", "One pool, its last swaps and its gap over 24 hours."],
+  ["GET /api/pools/:id/swaps", "Up to 200 recent swaps of a pool, with the fee each paid."],
+  ["GET /api/kept?range=all|week|closure", "Kept for LPs, per pool and in total: the gap fees and guards LPs were paid by swaps outside regular hours or at a stale price, in USDG at the Chainlink price of each swap, with the count, the largest swap, the share of all LP fees and a split by session."],
+  ["GET /api/pools/:id/kept?range=...", "The same for one pool."],
+  ["GET /api/pools/:id/gaps", "The pool's market closures with a written replay, newest first, and the one still to come."],
+  ["GET /api/pools/:id/gaps/:date", "One closure, by the New York date of its close: the real price at the close and the open, the pool's drift, every swap, the kept total, the gap at the open and the time back within the band."],
+  ["GET /api/tape", "The last 100 rate tape ticks."],
+  ["GET /api/stream", "Server-sent events: a tick whenever a pool's gap or fee changes, and a state event on each refresh."],
+  ["GET /api/clock", "The market clock now."],
+  ["GET /api/assets", "Listed tokens with their feed price, age and pause flags."],
+  ["GET /api/lookalikes", "Tokens on Robinhood Chain that copy a listed ticker or name."],
+  ["GET /api/vaults", "Managed vaults: holdings, value, range, whether a re-centre is due."],
+  ["GET /api/lp", "Per pool, over a day, a week and all time: LP fees, gap fees, guard, stale-price swaps."],
+  ["GET /api/epochs", "This epoch's votes, voter fees and bribes per pool."],
+  ["GET /api/account/:address", "An address's positions, vault shares, lock, votes and claimable rewards."],
+  ["GET /api/status", "Engine, keeper and feed health."],
+];
+
+export const SSE = `const es = new EventSource("https://<engine host>/api/stream");
+es.addEventListener("tick", (e) => {
+  const t = JSON.parse(e.data); // { ts, poolId, pair, session, gapPips, feeBuy, feeSell }
+});`;

@@ -14,20 +14,11 @@ import { StatesTable } from "@/components/home/States";
 import { Tape } from "@/components/home/Tape";
 import { Tokens } from "@/components/home/Tokens";
 import { WeekChart } from "@/components/home/WeekChart";
+import { FullPage } from "@/components/site/Frame";
+import { HOME_FAQ as FAQ } from "@/lib/faq";
 import { pips } from "@/lib/format";
 
 const d = (n: number) => ({ ["--d" as string]: n });
-
-const FAQ: { q: string; a: string }[] = [
-  { q: "What is Parity?", a: "A DEX on Robinhood Chain for Robinhood's stock tokens, paired with USDG. Its fee follows the real stock market, so the pool price stays at parity with it." },
-  { q: "Why does the fee change?", a: "Because the risk changes. When the market is open the price feed is live and a fair swap pays the low fee. When the pool drifts from the real price, a swap that takes the stale price pays a fee sized to the gap, and while the market is shut a swap that pushes the price further away pays a guard." },
-  { q: "Do normal traders pay more?", a: `A swap close to the real price pays the low fee, ${pips(P.lowFee)}, in open hours. Outside open hours a swap that moves the price more than ${pips(P.bandPips)} away from the last real price also pays the session guard, because nobody can check that price until the market opens.` },
-  { q: "Which tokens can I trade?", a: "Robinhood's stock tokens that have a Chainlink price feed, such as NVDA, SPY, TSLA, COIN, MSTR and CRCL, against USDG. Tokens that are not in the registry cannot open a pool through the hook." },
-  { q: "How do voters earn?", a: "Lock the token for 1 to 52 weeks and vote on pools each weekly epoch. Voters receive the voter share of the swap fees from the pools they backed, plus any bribes posted for those pools." },
-  { q: "What happens on a halt, split or dividend?", a: "When Robinhood pauses a stock's price feed for a corporate action, the pool stops taking swaps until it resumes. Splits and dividends change the token's multiplier, which the feed already includes, so the price stays continuous." },
-  { q: "Can I try it without funds?", a: "Yes. Practice mode uses real prices and the real fee with a practice balance kept in your browser. No wallet and no money." },
-  { q: "Is Parity part of Robinhood?", a: "No. Parity is an independent project built on Robinhood Chain." },
-];
 
 export default function Home() {
   return (
@@ -54,6 +45,7 @@ export default function Home() {
               <li data-r="" style={d(2)}><span className="n">C</span><div><h3>Liquidity providers pay</h3><p>Every gap a bot takes comes out of the pool. With a flat fee, the providers fund it each morning.</p></div></li>
             </ol>
           </div>
+          <FullPage href="/problem">The problem, hour by hour</FullPage>
         </div>
       </section>
 
@@ -71,6 +63,7 @@ export default function Home() {
             <FeeSim />
           </div>
           <Boundary label="Kept for liquidity providers"><KeptLine /></Boundary>
+          <FullPage href="/fee">Every session, the simulator and one swap line by line</FullPage>
         </div>
       </section>
 
@@ -82,6 +75,7 @@ export default function Home() {
             <p className="sub" data-r="" style={d(2)}>Parity lists Robinhood&apos;s own stock tokens with a Chainlink feed, paired with real USDG, and nothing else. The check lives in the hook, so a lookalike token cannot open a pool.</p>
           </div>
           <Boundary label="The token list"><Tokens /></Boundary>
+          <div className="tok-more"><FullPage href="/tokens">Every token with its contract address</FullPage></div>
         </div>
       </section>
 
@@ -100,6 +94,7 @@ export default function Home() {
             <div data-r="" style={d(1)}><span className="mono">Vote</span><h3>Back a pool each epoch</h3><p>Votes run for one week, from Thursday to Thursday. Vote again any time in the week to change them.</p></div>
             <div data-r="" style={d(2)}><span className="mono">Earn</span><h3>Collect what it trades</h3><p>Voters receive the voter share of the fees of the pools they backed. Bribes add to it.</p></div>
           </div>
+          <FullPage href="/lock-and-vote">Weight, epochs, bribes and the burn</FullPage>
         </div>
       </section>
 
@@ -130,6 +125,7 @@ export default function Home() {
               <svg viewBox="0 0 150 84" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true"><path d="M4 42h40M60 42h30" stroke="#F2A93B" strokeWidth="1.6" /><path d="M49 30v24M55 30v24" /><path d="M90 42c14 0 14-16 28-16h28M90 42c14 0 14 16 28 16h28" opacity=".75" /></svg>
             </div>
           </div>
+          <FullPage href="/liquidity">The four protections, vaults and gap replays</FullPage>
         </div>
       </section>
 
@@ -143,6 +139,7 @@ export default function Home() {
             <p className="sub" data-r="" style={d(2)}>Everything the hook knows is open to your code. Quote a swap, read the clock, or hand the tools to an AI agent.</p>
           </div>
           <Boundary label="The builders panel"><Builders /></Boundary>
+          <FullPage href="/builders">The SDK, the MCP server, the API and the tape</FullPage>
         </div>
       </section>
 
@@ -159,6 +156,7 @@ export default function Home() {
                 <p>{f.a}</p>
               </details>
             ))}
+            <FullPage href="/faq">Every question, sorted by topic</FullPage>
           </div>
         </div>
       </section>

@@ -12,8 +12,8 @@ const STATES: { v: SimState; label: string }[] = [
   { v: "earnings", label: "Earnings" },
 ];
 
-function inputsFor(s: SimState): { session: Session; closedSeconds: number; earnings: boolean } {
-  if (s === "weekend") return { session: "closed", closedSeconds: 40 * 3600, earnings: false };
+function inputsFor(s: SimState, hours = 40): { session: Session; closedSeconds: number; earnings: boolean } {
+  if (s === "weekend") return { session: "closed", closedSeconds: hours * 3600, earnings: false };
   if (s === "earnings") return { session: "after", closedSeconds: 0, earnings: true };
   return { session: s, closedSeconds: 0, earnings: false };
 }
@@ -48,13 +48,19 @@ function useEased(target: number, ms = 420): number {
   return v;
 }
 
+const SIZES = [1_000, 10_000, 100_000];
+const amount = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** The fee simulator. It runs the same function the hook charges (parity-sdk computeFee) on a swap that either
- *  closes the gap completely or pushes the price one percent further from the real price. */
-export function FeeSim() {
+ *  closes the gap completely or pushes the price one percent further from the real price. `full` (the fee page) adds
+ *  the swap size, the hours the market has been shut and who the fee is paid to. */
+export function FeeSim({ full = false }: { full?: boolean }) {
   const [state, setState] = useState<SimState>("regular");
   const [touched, setTouched] = useState(false);
   const [gap, setGap] = useState(3);
   const [dir, setDir] = useState<"toward" | "away">("toward");
+  const [hours, setHours] = useState(40);
+  const [size, setSize] = useState(10_000);
 
   useEffect(() => {
     if (touched) return;
@@ -65,7 +71,7 @@ export function FeeSim() {
   const g = Math.round(gap * 10_000);
   const toward = dir === "toward";
   const f = computeFee({
-    ...inputsFor(state),
+    ...inputsFor(state, hours),
     reference: false,
     fault: false,
     gapPrePips: g,
@@ -75,7 +81,8 @@ export function FeeSim() {
     reversalPips: 0,
     sinceLaunch: 1e9,
   });
-  const usd = ((10_000 * f.total) / 1_000_000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd = amount((size * f.total) / 1_000_000);
+  const sizeText = size.toLocaleString("en-US");
   // a swap that closes the gap buys, on average, half the gap below the real price
   const edge = Math.floor(g / 2);
   const flatKeeps = Math.max(0, edge - P.lowFee);
@@ -105,15 +112,31 @@ export function FeeSim() {
           <button aria-pressed={!toward} onClick={() => setDir("away")}>Pushes it further</button>
         </div>
       </div>
+      {full ? (
+        <>
+          {state === "weekend" ? (
+            <div className="field">
+              <label className="mono" htmlFor="hours"><span>Hours since the market closed</span><output>{hours} h</output></label>
+              <input type="range" id="hours" min="0" max="72" step="1" value={hours} style={{ ["--p" as string]: `${(hours / 72) * 100}%` }} onChange={(e) => setHours(Number(e.target.value))} />
+            </div>
+          ) : null}
+          <div className="field">
+            <div className="lab mono"><span>Swap size, USDG</span></div>
+            <div className="chips num">
+              {SIZES.map((n) => <button key={n} aria-pressed={size === n} onClick={() => setSize(n)}>{n.toLocaleString("en-US")}</button>)}
+            </div>
+          </div>
+        </>
+      ) : null}
       <div className="out">
         <div className="out-n" aria-live="polite" aria-atomic="true"><span>{(shown / 10_000).toFixed(2)}</span><small>%</small></div>
         <div className="out-t">
           {f.gap > 0 ? (
-            <><b>Gap fee.</b> On a 10,000 USDG swap, {usd} USDG goes to the pool instead of the trader taking the stale price.</>
+            <><b>Gap fee.</b> On a {sizeText} USDG swap, {usd} USDG goes to the pool instead of the trader taking the stale price.</>
           ) : f.guard > 0 ? (
-            <><b>Guard.</b> The price moves away from the real price while nobody can check it. {usd} USDG on a 10,000 USDG swap.</>
+            <><b>Guard.</b> The price moves away from the real price while nobody can check it. {usd} USDG on a {sizeText} USDG swap.</>
           ) : (
-            <><b>Normal swap.</b> The low fee, {usd} USDG on a 10,000 USDG swap.</>
+            <><b>Normal swap.</b> The low fee, {usd} USDG on a {sizeText} USDG swap.</>
           )}
         </div>
         <div className="bar">
@@ -130,6 +153,12 @@ export function FeeSim() {
           <div className="vs">
             <div className="bad"><span className="mono">Flat fee pool</span><b>{pc(flatKeeps)}</b><p>kept by the trader, per unit</p></div>
             <div><span className="mono">Parity pool</span><b>{pc(parityKeeps)}</b><p>kept by the trader, per unit</p></div>
+          </div>
+        ) : null}
+        {full ? (
+          <div className="vs">
+            <div><span className="mono">To liquidity providers</span><b>{amount((size * f.lpFee) / 1_000_000)}</b><p>USDG, {pc(f.lpFee)} of the swap</p></div>
+            <div><span className="mono">To the pool&apos;s voters</span><b>{amount((size * f.voterFee) / 1_000_000)}</b><p>USDG, {pc(f.voterFee)} of the swap</p></div>
           </div>
         ) : null}
       </div>

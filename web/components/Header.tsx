@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { APP_SECTIONS, HOME_SECTIONS, SITE } from "@/lib/site";
+import { APP_SECTIONS, SITE, SITE_PAGES } from "@/lib/site";
 import { Mark } from "./Mark";
 import { BurgerIcon, GitHubIcon, MoonIcon, SunIcon, XIcon } from "./Icons";
 
@@ -26,7 +26,9 @@ function Social({ className }: { className: string }) {
 export function Header() {
   const path = usePathname();
   const home = path === "/";
-  const items = home ? HOME_SECTIONS : APP_SECTIONS;
+  // the homepage and the pages that tell its sections in full carry the site's pages; the app carries its own
+  const site = home || SITE_PAGES.some((p) => path === p.href || path.startsWith(p.href + "/"));
+  const items = site ? SITE_PAGES : APP_SECTIONS;
   const [stuck, setStuck] = useState(!home);
   const [open, setOpen] = useState(false);
 
@@ -79,7 +81,7 @@ export function Header() {
       </div>
       <div className="mnav" id="mnav">
         {items.map((i) => (
-          <Link key={i.href} href={i.href} className={active(i.href) ? "on" : undefined} onClick={() => setOpen(false)}>{i.label}</Link>
+          <Link key={i.href} href={i.href} className={active(i.href) ? "on" : undefined} aria-current={active(i.href) ? "page" : undefined} onClick={() => setOpen(false)}>{i.label}</Link>
         ))}
         {home ? null : <Link href="/" onClick={() => setOpen(false)}>Home</Link>}
         <div className="soc"><Social className="m" /></div>
