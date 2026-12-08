@@ -14,7 +14,7 @@ export function KeptLine() {
     return (
       <div className="kept-line" data-r="">
         <span className="mono kept-k">Kept for liquidity providers</span>
-        <b className="kept-n w">Counted from the first weekend.</b>
+        <b className="kept-n w">Counted from the first stale-price swap.</b>
         <p>When trading starts, every gap fee and guard that a stale-price swap pays to liquidity providers is added up here, in USDG at the Chainlink price of the moment.</p>
       </div>
     );

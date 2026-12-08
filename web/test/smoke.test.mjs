@@ -164,9 +164,11 @@ test("before anything is counted every place says what will be", async () => {
       assert.equal(m, null, `${p} shows ${m && m[0]}`);
       assert.ok(!/5\.32|5\.22/.test(seen(r.html)), `${p} still shows counted figures`);
     }
-    assert.match(seen((await get("/")).html), /Kept for liquidity providers Counted from the first weekend\./);
+    assert.match(seen((await get("/")).html), /Kept for liquidity providers Counted from the first stale-price swap\./);
     assert.match(seen((await get("/pools")).html), /Not yet/);
-    assert.match(seen((await get(POOL)).html), /Counted from the first weekend When this pool trades outside regular hours/);
+    const poolPage = (await get(POOL)).html;
+    assert.match(seen(poolPage), /Counted from the first stale-price swap When this pool trades outside regular hours/);
+    assert.ok(poolPage.includes(`href="${POOL}/gaps"`), "the pool page links to its closures before the first one");
     assert.match(seen((await get(POOL + "/gaps")).html), /The first replay comes after the first closure/);
     assert.match(seen((await get(POOL + "/gaps/2026-12-11")).html), /This replay is written after the open/);
     assert.match(seen((await get("/tape")).html), /None yet/);

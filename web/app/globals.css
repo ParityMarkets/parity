@@ -644,6 +644,7 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   .tl-i.bell .tl-body b,.tl-i.end .tl-body b{font-size:21px}
   .gap-next{flex-direction:column;gap:8px}
   .kept-last b{font-size:19px}
+  .kept-last .mono{flex-basis:100%}
 }
 
 /* sub navigation of docs and legal: a strip under the title, never a sidebar */

@@ -191,7 +191,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
     "kept_for_lps",
     {
       title: "Kept for liquidity providers",
-      description: "What stale-price protection paid liquidity providers, read from indexed swaps: the gap fees and guards (the fee above the low fee) that swaps outside regular hours or at a stale price paid to LPs, in USDG at the Chainlink price of each swap. Per pool and in total, with the number of such swaps, the largest one, its share of all LP fees and a split by session. It is what those traders paid, not an estimate of what a flat-fee pool would have lost.",
+      description: "What stale-price protection paid liquidity providers, read from indexed swaps: the gap fees and guards (the fee above the low fee) that swaps outside regular hours or at a stale price paid to LPs, in USDG at the Chainlink price of each swap. Per pool and in total, with the number of such swaps, the largest one, its share of all LP fees and a split by session. These are the fees those traders paid, as indexed from the chain.",
       inputSchema: {
         range: z.enum(KEPT_RANGES as [string, ...string[]]).optional().describe("all (default), week (from Monday 00:00 New York) or closure (the newest market closure with a replay)"),
         pool: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional().describe("one pool id; every pool when absent"),

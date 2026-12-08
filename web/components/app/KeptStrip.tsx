@@ -31,7 +31,7 @@ export function KeptStrip({ poolId, stock, kept, last }: { poolId: string; stock
     return (
       <div className="section">
         {head}
-        <Empty label="Counting" title="Counted from the first weekend" action={last ? <Link className="btn btn-g btn-s" href={gaps}>Every closure <Arrow /></Link> : null}>
+        <Empty label="Counting" title="Counted from the first stale-price swap" action={<Link className="btn btn-g btn-s" href={gaps}>Every closure <Arrow /></Link>}>
           When this pool trades outside regular hours, or at a price the market has moved past, the gap fees and guards those swaps pay to its liquidity providers are added up here, in USDG at the Chainlink price of each swap.
         </Empty>
         {lastLink ? <div className="kept-foot">{lastLink}</div> : null}
@@ -43,7 +43,7 @@ export function KeptStrip({ poolId, stock, kept, last }: { poolId: string; stock
     <div className="section">
       {head}
       <div className="stats">
-        <div className="stat"><span>Kept for LPs</span><b>{usdg(kept.keptUsdg)}<i className="u">USDG</i></b><small>gap fees and guards, the LP part</small></div>
+        <div className="stat"><span>Kept for LPs</span><b>{usdg(kept.keptUsdg)}<i className="u">USDG</i></b><small>gap fees and guards stale-price traders paid to LPs</small></div>
         <div className="stat"><span>Stale-price swaps</span><b>{kept.keptSwaps}</b><small>outside regular hours or at a stale price</small></div>
         <div className="stat"><span>Largest one</span><b>{l ? usdg(l.keptUsdg) : "-"}{l ? <i className="u">USDG</i> : null}</b><small>{l ? `${l.side === "buy" ? "Buy" : "Sell"} of ${qty(l.amountStock)} ${stock}, ${nyStamp(l.ts)}` : ""}</small></div>
         <div className="stat"><span>Share of LP fees</span><b>{pips(kept.sharePips, 1)}</b><small>of {usdg(kept.lpFeesUsdg)} USDG paid to LPs</small></div>
