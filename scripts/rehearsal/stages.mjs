@@ -380,11 +380,18 @@ export const states = {
     const pushSize = () => [3n, 8n, 15n, 25n].map((x) => x * 10n ** 18n).find((x) => preview(ctx, false, x).guard > 0) ?? 25n * 10n ** 18n;
     // Saturday noon New York, closed since Friday 20:00: a sell big enough to push the price past the band
     at(ctx, ny("2026-12-12T12:00:00-05:00"));
-    let f = swapFee(false, pushSize());
+    // the swaps of the weekend closure (Friday 11 December 16:00 to Monday 09:30), for the replay check later
+    ctx.weekendTxs = [];
+    const weekendSwap = (amt) => {
+      const r = urSwap(ctx, a, { stock: T.NVDA, sell: T.NVDA, amountIn: amt, hopFloor: ctx.hopFloor ?? true });
+      ctx.weekendTxs.push(r.transactionHash.toLowerCase());
+      return swapFeeOf(r, ctx.env.PARITY_HOOK);
+    };
+    let f = weekendSwap(pushSize());
     check(ctx, "weekend: a push away pays the closed guard for 16 hours", f.session === 0 && f.guard === 1_000 + 16 * 100, `session ${f.session}, guard ${f.guard} pips, fee ${f.total}`);
     // with a fresh 24/7 feed the weekend is priced from it, and the guard is the reference guard
     setFeed(ctx, FEED.NVDA_247, nvda);
-    f = swapFee(false, pushSize());
+    f = weekendSwap(pushSize());
     check(ctx, "weekend with a 24/7 reference: the smaller guard", f.guard === 1_000 || f.guard === 0, `guard ${f.guard}, gap ${f.gap}`);
     // Monday 10:00: open. The preview is what is charged
     at(ctx, ny("2026-12-14T10:00:00-05:00"));
@@ -441,6 +448,92 @@ function startProc(ctx, cmd, args, env, cwd) {
   return p;
 }
 
+// ---------- kept for LPs and the gap replay, against the chain ----------
+
+const KEPT_EVENTS = parseAbi([
+  "event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)",
+  "event SwapFee(bytes32 indexed id, address indexed trader, bool zeroForOne, uint24 total, uint24 gap, uint24 guard, uint24 reversal, uint24 launch, uint8 session, uint32 gapPre, bool fault, uint256 voterFee)",
+]);
+const ROUND = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function params() view returns ((uint32 lowFee, uint32 capturePips, uint32 guardPre, uint32 guardAfter, uint32 guardOvernight, uint32 guardClosedStart, uint32 guardClosedPerHour, uint32 guardClosedMax, uint32 guardWithReference, uint32 guardEarnings, uint32 maxFee, uint32 faultFee, uint32 maxGapPips, uint32 voterShareBps, uint32 launchFeeStart, uint32 launchWindow, uint32 launchSteps, uint32 initGapPips))", "function referencePrice(bytes32 id) view returns (uint256 refX96, bool fault)"]);
+
+/** The counter computed again from the chain alone: every Swap and SwapFee log of the two pools, the hook's low fee,
+ *  and the Chainlink feeds read at each swap's block, with the rule the hook uses for the 24/7 feed. Then the replay
+ *  of the weekend closure. */
+async function keptChecks(ctx, ENG) {
+  const client = createPublicClient({ transport: http(ctx.RPC) });
+  const head = await client.getBlockNumber();
+  const kept = await waitJson(`http://127.0.0.1:${ENG}/api/kept?range=all`, (j) => j.throughBlock !== null && BigInt(j.throughBlock) >= head);
+  const through = BigInt(kept.throughBlock);
+  const from = BigInt(ctx.env.PARITY_START_BLOCK || "0");
+  const ids = Object.values(ctx.pools).map((x) => x.toLowerCase());
+  const swaps = (await client.getLogs({ address: T.PM, event: KEPT_EVENTS[0], fromBlock: from, toBlock: through })).filter((l) => ids.includes(l.args.id.toLowerCase()));
+  const fees = await client.getLogs({ address: ctx.env.PARITY_HOOK, event: KEPT_EVENTS[1], fromBlock: from, toBlock: through });
+  const queue = new Map();
+  for (const f of fees) {
+    const k = `${f.transactionHash}:${f.args.id.toLowerCase()}`;
+    if (!queue.has(k)) queue.set(k, []);
+    queue.get(k).push(f);
+  }
+  const lowFee = Number((await client.readContract({ address: ctx.env.PARITY_HOOK, abi: ROUND, functionName: "params" })).lowFee);
+  const feedAt = async (feed, blockNumber) => {
+    const r = await client.readContract({ address: feed, abi: ROUND, functionName: "latestRoundData", blockNumber });
+    return { answer: r[1], updatedAt: Number(r[3]) };
+  };
+  const STOCKS = { [T.NVDA.toLowerCase()]: { feed: FEED.NVDA, closed: FEED.NVDA_247 }, [T.SPY.toLowerCase()]: { feed: "0x319724394d3a0e3669269846abe664cd621f9f6a", closed: null } };
+  let sum = 0n;
+  let counted = 0;
+  for (const s of swaps) {
+    const f = queue.get(`${s.transactionHash}:${s.args.id.toLowerCase()}`).shift();
+    const total = Number(f.args.total);
+    const low = Math.min(lowFee, total);
+    const extra = Math.min(Number(f.args.gap) + Number(f.args.guard), total - low);
+    const session = Number(f.args.session);
+    // regular hours count only when the swap took a stale price (paid a gap fee)
+    if (extra === 0 || (session === 3 && Number(f.args.gap) === 0)) continue;
+    const zeroForOne = f.args.zeroForOne;
+    const amountIn = zeroForOne ? -s.args.amount0 : -s.args.amount1;
+    const key = sdk.parityKey(s.args.id.toLowerCase() === ctx.pools.NVDA.toLowerCase() ? T.NVDA : T.SPY, T.USDG, ctx.env.PARITY_HOOK);
+    const tokenIn = (zeroForOne ? key.currency0 : key.currency1).toLowerCase();
+    const num = amountIn * BigInt(s.args.fee) * BigInt(extra);
+    const den = 1_000_000n * BigInt(total);
+    let usdg;
+    if (tokenIn === T.USDG.toLowerCase()) usdg = num / den;
+    else {
+      const st = STOCKS[tokenIn];
+      const ts = Number((await client.getBlock({ blockNumber: s.blockNumber })).timestamp);
+      let price = await feedAt(st.feed, s.blockNumber);
+      if (session === 0 && st.closed) {
+        const c = await feedAt(st.closed, s.blockNumber);
+        if (c.answer > 0n && ts - c.updatedAt <= 86400) price = c;
+      }
+      const u = await feedAt(FEED.USDG, s.blockNumber);
+      usdg = (num * price.answer * 10n ** 14n) / (den * 10n ** 26n * u.answer);
+    }
+    sum += usdg;
+    counted++;
+  }
+  check(ctx, "kept for LPs: the engine's total equals the extra fees read from the chain", sdk.formatFixed(sum, 6) === kept.total.keptUsdg && counted === kept.total.keptSwaps, `${kept.total.keptUsdg} USDG from ${kept.total.keptSwaps} swaps; chain ${sdk.formatFixed(sum, 6)} USDG from ${counted}; ${swaps.length} swaps in all`);
+  const week = await (await fetch(`http://127.0.0.1:${ENG}/api/kept?range=week`)).json();
+  check(ctx, "kept for LPs: this week is part of all time", BigInt(sdk.parseFixed(week.total.keptUsdg, 6)) <= BigInt(sdk.parseFixed(kept.total.keptUsdg, 6)) && week.total.keptSwaps > 0, `this week ${week.total.keptUsdg} USDG from ${week.total.keptSwaps} swaps`);
+
+  const nv = ctx.pools.NVDA.toLowerCase();
+  const res = await waitJson(`http://127.0.0.1:${ENG}/api/pools/${nv}/gaps/2026-12-11`, (j) => !!j.replay);
+  const r = res.replay;
+  const txs = r.swaps.map((x) => x.tx);
+  check(ctx, "gap replay: the weekend closure is written with exactly its swaps", r.closure.kind === "weekend" && txs.length === ctx.weekendTxs.length && txs.every((t, i) => t === ctx.weekendTxs[i]), `${r.closure.kind}, ${txs.length} swaps while closed, ${r.openSwapsCount} after the open, kept ${r.keptUsdg} USDG, gap at the open ${r.open.gapPips} pips`);
+  let same = 0;
+  for (const x of [...r.swaps, ...r.openSwaps]) {
+    const rcpt = await client.getTransactionReceipt({ hash: x.tx });
+    const [refX96] = await client.readContract({ address: ctx.env.PARITY_HOOK, abi: ROUND, functionName: "referencePrice", args: [nv], blockNumber: rcpt.blockNumber });
+    if (x.refX96 === refX96.toString()) same++;
+  }
+  check(ctx, "gap replay: every swap's real price equals the hook's own reference at that block", same === r.swaps.length + r.openSwaps.length, `${same} of ${r.swaps.length + r.openSwaps.length}`);
+  const list = await (await fetch(`http://127.0.0.1:${ENG}/api/pools/${nv}/gaps`)).json();
+  check(ctx, "gap replay: listed with the other closures, newest first", list.closures.some((c) => c.id === "2026-12-11") && list.closures.every((c, i, a) => i === 0 || a[i - 1].close > c.close), list.closures.map((c) => `${c.id} ${c.kind}`).join(", "));
+  ctx.replayClosure = "2026-12-11";
+  ctx.replaySwaps = r.swaps.length + r.openSwaps.length;
+}
+
 export const services = {
   name: "engine, site, SDK and MCP server against the fork, and a swap through the site's own swap screen",
   async run(ctx) {
@@ -465,6 +558,7 @@ export const services = {
     }
     const lp = await waitJson(`http://127.0.0.1:${ENG}/api/lp`, (j) => j.pools?.length === 2);
     check(ctx, "engine: LP fees and gap fees captured", !ctx.statesRan || Number(lp.pools.find((p) => p.pair === "NVDA/USDG").all.gapFeesUsd) > 0, `NVDA gap fees ${lp.pools.find((p) => p.pair === "NVDA/USDG").all.gapFeesUsd} USD`);
+    if (ctx.statesRan) await keptChecks(ctx, ENG);
 
     // the site, built for the fork, served against the engine
     // Next rewrites these two files for whichever build folder it last used: keep the real ones
@@ -487,6 +581,14 @@ export const services = {
     check(ctx, "site: the pools page lists the live pools", html.includes("NVDA / USDG") && html.includes("SPY / USDG"));
     const detail = textOf(await (await fetch(`http://127.0.0.1:${SITE}/pools/${ctx.pools.NVDA}`)).text());
     check(ctx, "site: the pool page renders from the engine", detail.includes("Recent swaps") && detail.includes("NVDA"));
+    if (ctx.replayClosure) {
+      // what a reader sees: the page's words without scripts (React's payload carries "$undefined" markers) or tags
+      const res = await fetch(`http://127.0.0.1:${SITE}/pools/${ctx.pools.NVDA}/gaps/${ctx.replayClosure}`);
+      const words = textOf(await res.text()).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      const broken = words.match(/\bNaN\b|undefined|\bnull\b|Infinity/);
+      const swapsShown = (words.match(/\b(Buy|Sell) [\d.,]+ NVDA for /g) || []).length;
+      check(ctx, "site: the gap replay page renders the weekend", res.status === 200 && words.includes("Weekend, 11 Dec") && words.includes("The close") && words.includes("The open") && !broken && swapsShown === ctx.replaySwaps, `status ${res.status}, ${swapsShown} swaps drawn of ${ctx.replaySwaps}${broken ? `, shows "${broken[0]}"` : ""}`);
+    }
 
     // the MCP server, over stdio, against the engine and the fork
     const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC }, join(ctx.ROOT, "packages", "mcp"));
