@@ -6,7 +6,11 @@ import { HERO_BACKGROUND } from "@/lib/site";
 import { duration, pips } from "@/lib/format";
 import { sessionProgress } from "@/lib/clock";
 import { Arrow } from "../Icons";
+import { HeroPhoto } from "./HeroPhoto";
 import { makeScene, type Light, type SceneHandle } from "./scene";
+
+const PHOTO = HERO_BACKGROUND === "photo";
+const DRAWN = PHOTO || HERO_BACKGROUND === "scene";
 
 const H = 3600;
 const DAY = 86400;
@@ -114,8 +118,9 @@ export function Hero() {
   }, []);
 
   useEffect(() => {
-    if (HERO_BACKGROUND !== "scene" || !canvas.current) return;
+    if (!DRAWN || !canvas.current) return;
     const s = makeScene(canvas.current, {
+      dark: PHOTO,
       geo: (w, h) => {
         const hb = hero.current!.getBoundingClientRect();
         const bb = band.current!.getBoundingClientRect();
@@ -161,9 +166,10 @@ export function Hero() {
   };
 
   return (
-    <section className={`hero${HERO_BACKGROUND === "scene" ? "" : " has-image"}`} id="hero" ref={hero}>
-      {HERO_BACKGROUND === "scene" ? (
-        <canvas className="scene" ref={canvas} aria-hidden="true" />
+    <section className={`hero${DRAWN ? "" : " has-image"}${PHOTO ? " has-photo" : ""}`} id="hero" ref={hero}>
+      {PHOTO ? <HeroPhoto className="hero-photo" eager /> : null}
+      {DRAWN ? (
+        <canvas className={`scene${PHOTO ? " night-only" : ""}`} ref={canvas} aria-hidden="true" />
       ) : (
         <div className="hero-image" style={{ backgroundImage: `url(${HERO_BACKGROUND})` }} aria-hidden="true" />
       )}
@@ -196,8 +202,8 @@ export function Hero() {
             <span className="l1"><i></i>Guard on a swap that moves away from the real price</span>
             <span className="l3"><i></i>Market open</span>
           </div>
-          {HERO_BACKGROUND === "scene" ? (
-            <div className="seg" role="group" aria-label="Preview the light">
+          {DRAWN ? (
+            <div className={`seg${PHOTO ? " night-only" : ""}`} role="group" aria-label="Preview the light">
               {(["now", "pre", "regular", "after", "closed"] as Preview[]).map((p) => (
                 <button key={p} aria-pressed={preview === p} onClick={() => pick(p)}>
                   {p === "regular" ? "Open" : p === "now" ? "Now" : p === "pre" ? "Pre" : p === "after" ? "After" : "Closed"}

@@ -58,7 +58,9 @@ export interface SceneHandle {
 
 export function makeScene(
   cv: HTMLCanvasElement,
-  opts: { mirror?: boolean; geo: (w: number, h: number) => { hz: number; band: number }; target: () => Light },
+  // `dark` pins the night palette: used where the scene is only ever shown in the dark theme, so it is already
+  // navy on the first frame after a theme switch
+  opts: { mirror?: boolean; dark?: boolean; geo: (w: number, h: number) => { hz: number; band: number }; target: () => Light },
 ): SceneHandle | null {
   const RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = document.documentElement;
@@ -100,7 +102,8 @@ export function makeScene(
   g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const n of ["r", "t", "fog", "lit", "dk", "hz", "band", "mir", "lx"]) U[n] = g.getUniformLocation(pr, n);
-  const cur = { fog: 0.95, lit: 0, dk: root.getAttribute("data-theme") === "dark" ? 1 : 0, lx: 0.5 };
+  const isDark = () => (opts.dark || root.getAttribute("data-theme") === "dark" ? 1 : 0);
+  const cur = { fog: 0.95, lit: 0, dk: isDark(), lx: 0.5 };
   let vis = true;
   let raf = 0;
   let last = 0;
@@ -124,7 +127,7 @@ export function makeScene(
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
     if (!RM) T += dt;
-    const tg = { ...opts.target(), dk: root.getAttribute("data-theme") === "dark" ? 1 : 0 };
+    const tg = { ...opts.target(), dk: isDark() };
     const k = RM ? 1 : 1 - Math.exp(-dt * 1.1);
     let moving = false;
     for (const n of ["fog", "lit", "dk", "lx"] as const) {

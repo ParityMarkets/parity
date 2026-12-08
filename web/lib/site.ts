@@ -16,9 +16,20 @@ export const SITE = {
   tokenSymbol: process.env.NEXT_PUBLIC_TOKEN_SYMBOL || "",
 } as const;
 
-/** The hero background. "scene" draws the foggy shoreline; any other value is an image path in /public that
- *  replaces it, with the clock and the fee readout kept on top. One value, one place. */
-export const HERO_BACKGROUND: "scene" | `/${string}` = (process.env.NEXT_PUBLIC_HERO_IMAGE as `/${string}`) || "scene";
+/** The hero background. One value, one place.
+ *  - "photo" (the default, when NEXT_PUBLIC_HERO_IMAGE is empty): the shoreline photographs in /public/hero in the
+ *    light theme, and the drawn navy shoreline in the dark theme.
+ *  - "scene": the drawn shoreline in both themes.
+ *  - any other value is an image path in /public that replaces both.
+ *  The clock and the fee chart always stay on top. */
+export const HERO_BACKGROUND: "photo" | "scene" | `/${string}` = (process.env.NEXT_PUBLIC_HERO_IMAGE as `/${string}` | "scene") || "photo";
+
+/** The default hero photographs: a wide one, and a tall one for portrait and narrow screens. */
+export const HERO_PHOTO = {
+  wide: { webp: "/hero/shore-wide.webp", jpg: "/hero/shore-wide.jpg", width: 1915, height: 821 },
+  tall: { webp: "/hero/shore-tall.webp", jpg: "/hero/shore-tall.jpg", width: 941, height: 1672 },
+  tallMedia: "(max-width: 760px), (orientation: portrait)",
+} as const;
 
 export interface NavItem {
   href: string;
