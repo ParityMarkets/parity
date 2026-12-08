@@ -64,7 +64,7 @@ h2{font-size:var(--t-h2);line-height:1.02;letter-spacing:-.02em}
 .hdr-in{display:flex;align-items:center;height:var(--hh);gap:28px;padding:0 var(--pad)}
 /* the logo is a mark slot and a name: any mark of any proportion sits in the 26px-high slot */
 .logo{display:inline-flex;align-items:center;gap:11px;flex:none}
-.logo-mark{display:block;height:26px;flex:none}
+.logo-mark{display:block;height:32px;flex:none}
 .logo-mark>svg,.logo-mark>img{display:block;height:100%;width:auto}
 .logo-name{font-family:var(--serif);font-size:27px;line-height:1;letter-spacing:.005em}
 .nav{display:flex;gap:26px;margin-left:20px;font-size:14.5px;color:var(--muted)}
@@ -652,7 +652,7 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   :root{--pad:20px;--hh:64px;--t-body:16px}
   .hdr-in{gap:8px}
   .logo-name{font-size:24px}
-  .logo-mark{height:23px}
+  .logo-mark{height:28px}
   .hdr .btn{padding:0 14px;height:36px;font-size:13.5px;margin:0 2px}
   .ico{width:36px}
   .mbar-in{font-size:11px;letter-spacing:.05em}

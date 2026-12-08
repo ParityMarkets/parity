@@ -57,7 +57,6 @@ export function Header() {
       <div className="hdr-in">
         <Link href="/" className="logo" aria-label="Parity home">
           <span className="logo-mark"><Mark /></span>
-          <span className="logo-name">Parity</span>
         </Link>
         <nav className="nav" aria-label="Sections">
           {items.map((i) => (
