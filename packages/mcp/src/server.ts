@@ -2,7 +2,7 @@
 // quote and prepare a swap, never sign or send one. Practice mode trades a practice balance kept for the session.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ASSETS, DEFAULT_FEE_PARAMS, Parity, Practice, computeFee, readClock, type PracticeMarket } from "parity-sdk";
+import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, computeFee, readClock, type PracticeMarket } from "parity-sdk";
 
 export interface ServerOptions {
   engineUrl?: string; // the engine's API root, e.g. https://<engine host>/api
@@ -184,6 +184,47 @@ export function createServer(o: ServerOptions = {}): McpServer {
         value = practice.value(await market());
       } catch {}
       return text({ balances: practice.balances(), valueUsd: value, history: practice.history().slice(0, 20) });
+    },
+  );
+
+  server.registerTool(
+    "kept_for_lps",
+    {
+      title: "Kept for liquidity providers",
+      description: "What stale-price protection paid liquidity providers, read from indexed swaps: the gap fees and guards (the fee above the low fee) that swaps outside regular hours or at a stale price paid to LPs, in USDG at the Chainlink price of each swap. Per pool and in total, with the number of such swaps, the largest one, its share of all LP fees and a split by session. It is what those traders paid, not an estimate of what a flat-fee pool would have lost.",
+      inputSchema: {
+        range: z.enum(KEPT_RANGES as [string, ...string[]]).optional().describe("all (default), week (from Monday 00:00 New York) or closure (the newest market closure with a replay)"),
+        pool: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional().describe("one pool id; every pool when absent"),
+      },
+    },
+    async ({ range, pool }) => {
+      try {
+        const r = (range ?? "all") as "all" | "week" | "closure";
+        return text(pool ? await parity.poolKept(pool, r) : await parity.kept(r));
+      } catch (e) {
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  server.registerTool(
+    "gap_replay",
+    {
+      title: "Gap replay",
+      description: "A pool through a market closure (weekend, holiday, half day or overnight): the Chainlink reference at the close and at the open, how the pool price drifted, every swap while closed with its fee and guard, the total kept for LPs, the gap at the open and how long the pool took to come back within the band. Without a closure, lists the pool's closures, newest first.",
+      inputSchema: {
+        pool: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe("the pool id"),
+        closure: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("the New York date of the close, YYYY-MM-DD"),
+      },
+    },
+    async ({ pool, closure }) => {
+      try {
+        if (!closure) return text(await parity.gaps(pool));
+        const r = await parity.gap(pool, closure);
+        return r ? text(r) : fail(`no replay for ${closure} yet: a closure's replay is written once the market has reopened and the pool is back within the band, or the session that opened has closed`);
+      } catch (e) {
+        return fail((e as Error).message);
+      }
     },
   );
 

@@ -9,6 +9,7 @@ import { readClock, type ClockReading } from "./clock.js";
 import { formatFixed, parseFixed } from "./math.js";
 import { buildSwapCalldata, encodeExactIn, encodeExactInSingle, ROUTER_HAS_HOP_FLOOR, type Hop } from "./router.js";
 import { ERC20_ABI, PERMIT2_ABI, QUOTER_ABI, type PoolKey } from "./uniswap.js";
+import { KEPT_RANGES, type GapClosures, type GapReplay, type KeptRange, type KeptSummary } from "./kept.js";
 
 export interface PoolInfo {
   id: `0x${string}`;
@@ -80,6 +81,15 @@ const toFee = (q: Record<string, unknown>): FeePreview => ({
   gapPre: Number(q.gapPre),
 });
 
+function checkRange(r: string): KeptRange {
+  if (!KEPT_RANGES.includes(r as KeptRange)) throw new Error(`range is one of ${KEPT_RANGES.join(", ")}: ${r}`);
+  return r as KeptRange;
+}
+function checkPool(id: string): string {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(id)) throw new Error(`not a pool id: ${id}`);
+  return id.toLowerCase();
+}
+
 export class Parity {
   readonly engineUrl: string;
   readonly client: PublicClient;
@@ -116,6 +126,29 @@ export class Parity {
 
   async rates() {
     return this.engine<{ ticks: unknown[] }>("/tape");
+  }
+
+  /** Kept for LPs, per pool and in total: the gap fees and guards liquidity providers were paid by swaps outside
+   *  regular hours or at a stale price, in USDG. `range`: every swap so far, this week (from Monday 00:00 New York),
+   *  or the newest market closure with a replay. */
+  async kept(range: KeptRange = "all"): Promise<KeptSummary> {
+    return this.engine<KeptSummary>(`/kept?range=${checkRange(range)}`);
+  }
+
+  /** Kept for LPs for one pool. */
+  async poolKept(poolId: string, range: KeptRange = "all"): Promise<KeptSummary> {
+    return this.engine<KeptSummary>(`/pools/${checkPool(poolId)}/kept?range=${checkRange(range)}`);
+  }
+
+  /** Every market closure of a pool with a written replay, newest first, and the one still to come. */
+  async gaps(poolId: string): Promise<GapClosures> {
+    return this.engine<GapClosures>(`/pools/${checkPool(poolId)}/gaps`);
+  }
+
+  /** One pool through one closure (its id is the New York date of the close, YYYY-MM-DD); null until it is written. */
+  async gap(poolId: string, closure: string): Promise<GapReplay | null> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(closure)) throw new Error(`a closure is the date of its close, YYYY-MM-DD: ${closure}`);
+    return (await this.engine<{ replay: GapReplay | null }>(`/pools/${checkPool(poolId)}/gaps/${closure}`)).replay;
   }
 
   private resolve(t: string): ListedAsset {

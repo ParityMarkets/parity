@@ -16,6 +16,10 @@ quote.hops[0].fee;     // low, gap, guard, launch and reversal parts, from the h
 const approvals = await parity.approvals(trader, quote.sell.token, quote.amountIn);
 const tx = parity.prepareSwap(quote, { slippageBps: 50 }); // { to, data, value } for the Universal Router
 
+await parity.kept("week");                 // kept for LPs this week, per pool and in total, in USDG
+await parity.gaps(poolId);                 // the pool's market closures, newest first
+await parity.gap(poolId, "2026-12-11");    // one closure, replayed from the close to the open
+
 const p = new Practice({ USDG: "25000" }, { engineUrl: "https://<engine host>/api" });
 await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 ```
@@ -24,7 +28,7 @@ await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 |---|---|
 | `readClock`, `sessionAt`, `liveSecondsBetween`, `CALENDAR` | the market clock, identical to `MarketClock.sol` |
 | `computeFee`, `DEFAULT_FEE_PARAMS` | the fee formula, identical to `FeeMath.sol` |
-| `Parity` | pools and rates (engine), quotes (chain), swap and approval transactions |
+| `Parity` | pools and rates (engine), kept for LPs and gap replays (engine), quotes (chain), swap and approval transactions |
 | `buildMint`, `buildRemove`, `rangeFor` | PositionManager liquidity |
 | `Practice` | paper trading at live prices |
 | `ASSETS`, `UNISWAP`, `CHAINLINK` | verified addresses |

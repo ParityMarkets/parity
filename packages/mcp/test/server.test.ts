@@ -12,9 +12,19 @@ const key = parityKey(nvda.token, usdg.token, HOOK);
 const POOL = { id: poolIdOf(key), key, stock: "NVDA", quote: "USDG", stockToken: nvda.token, quoteToken: usdg.token, gapPips: 0, refPrice: "130", poolPrice: "130", feeBuy: { total: 500 }, feeSell: { total: 500 } };
 const STATE = { assets: [{ symbol: "USDG", price: "1" }, { symbol: "NVDA", price: "130" }], pools: [POOL] };
 
+const KEPT = { range: "all", total: { keptUsdg: "5.3288", keptSwaps: 4 }, pools: [{ poolId: POOL.id, pair: "NVDA/USDG", keptUsdg: "5.3288" }] };
+const GAPS = { poolId: POOL.id, pair: "NVDA/USDG", closures: [{ id: "2026-12-11", kind: "weekend", keptUsdg: "5.224" }], pending: null, throughTs: 1 };
+const asked: string[] = [];
 const fakeFetch = (async (url: string) => {
-  const path = new URL(url).pathname;
-  const body = path.endsWith("/pools") ? [POOL] : path.endsWith("/state") ? STATE : path.endsWith("/tape") ? { ticks: [{ ts: 1, pair: "NVDA/USDG", gapPips: 3 }] } : null;
+  const u = new URL(url);
+  const path = u.pathname;
+  asked.push(path + u.search);
+  const body = path.endsWith("/pools") ? [POOL] : path.endsWith("/state") ? STATE : path.endsWith("/tape") ? { ticks: [{ ts: 1, pair: "NVDA/USDG", gapPips: 3 }] }
+    : path === "/api/kept" || path === `/api/pools/${POOL.id}/kept` ? { ...KEPT, range: u.searchParams.get("range") }
+    : path === `/api/pools/${POOL.id}/gaps` ? GAPS
+    : path === `/api/pools/${POOL.id}/gaps/2026-12-11` ? { replay: { closure: { id: "2026-12-11", kind: "weekend" }, keptUsdg: "5.224", swapsCount: 3 } }
+    : path === `/api/pools/${POOL.id}/gaps/2026-12-14` ? { replay: null }
+    : null;
   return new Response(JSON.stringify(body), { status: body ? 200 : 404 });
 }) as typeof fetch;
 
@@ -49,7 +59,7 @@ describe("parity MCP server", () => {
   it("lists its tools", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["fee_model", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "quote", "rate_tape"]);
+    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "quote", "rate_tape"]);
   });
   it("reads the clock: Saturday noon in New York is the weekend", async () => {
     const c = await connect();
@@ -76,6 +86,27 @@ describe("parity MCP server", () => {
     expect(s.fill.amountOut).toBe("9.995");
     const b = json(await c.callTool({ name: "practice_balance", arguments: {} }));
     expect(b.balances.NVDA).toBe("9.995");
+  });
+  it("reads kept for LPs, in total and for one pool, by range", async () => {
+    const c = await connect();
+    const all = json(await c.callTool({ name: "kept_for_lps", arguments: {} }));
+    expect(all.total.keptUsdg).toBe("5.3288");
+    expect(all.range).toBe("all");
+    const week = json(await c.callTool({ name: "kept_for_lps", arguments: { range: "week", pool: POOL.id } }));
+    expect(week.range).toBe("week");
+    expect(asked).toContain(`/api/pools/${POOL.id}/kept?range=week`);
+    const bad = await c.callTool({ name: "kept_for_lps", arguments: { range: "year" } });
+    expect(bad.isError).toBe(true);
+  });
+  it("lists a pool's closures and replays one", async () => {
+    const c = await connect();
+    const list = json(await c.callTool({ name: "gap_replay", arguments: { pool: POOL.id } }));
+    expect(list.closures[0].id).toBe("2026-12-11");
+    const one = json(await c.callTool({ name: "gap_replay", arguments: { pool: POOL.id, closure: "2026-12-11" } }));
+    expect(one.keptUsdg).toBe("5.224");
+    const none = await c.callTool({ name: "gap_replay", arguments: { pool: POOL.id, closure: "2026-12-14" } });
+    expect(none.isError).toBe(true);
+    expect((none.content as { text: string }[])[0]!.text).toMatch(/no replay for 2026-12-14 yet/);
   });
   it("says why it cannot answer", async () => {
     const c = await connect();
