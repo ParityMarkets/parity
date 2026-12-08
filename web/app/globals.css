@@ -283,26 +283,26 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color
 /* ---------- homepage ---------- */
 .hero{position:relative;min-height:100svh;display:flex;flex-direction:column;padding-top:var(--hh);isolation:isolate;
   background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--amber) 9%,var(--bg)) 46%,var(--bg) 78%)}
-.scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
 .hero.has-image{background:none}
-/* the swappable background: an image layer behind the clock and the fee chart */
+/* the owner's own image, when NEXT_PUBLIC_HERO_IMAGE is set: a layer behind the clock and the fee chart */
 .hero-image{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center}
 .hero-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 62%,transparent) 0,color-mix(in srgb,var(--bg) 12%,transparent) 42%,color-mix(in srgb,var(--bg) 78%,transparent) 100%)}
-/* the default background: the shoreline photograph in the light theme, the drawn navy shoreline in the dark one.
-   Both are in the page, so the theme toggle swaps them at once. Paper fades in from the top and the bottom, so
-   the photograph has no edge against the page. */
+/* the default background: the shoreline photographs, dawn in the light theme and blue hour in the dark. Both are
+   in the page and the theme attribute picks one, so the toggle swaps them at once. The page colour fades in from
+   the top and the bottom, so a photograph has no edge against the page. */
 .hero-photo{position:absolute;inset:0;z-index:-1;display:block;overflow:hidden}
 .hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:80% 60%}
-.hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#F4F1EA 0,rgba(244,241,234,.82) 9%,rgba(244,241,234,0) 30%,rgba(244,241,234,0) 66%,rgba(244,241,234,.78) 88%,#F4F1EA 100%)}
-.hero-photo.mirrored img{transform:scaleX(-1);object-position:80% 100%}
-.final .hero-photo::after{background:linear-gradient(180deg,#F4F1EA 0,rgba(244,241,234,.7) 22%,rgba(244,241,234,0) 52%,rgba(244,241,234,0) 78%,#F4F1EA 100%)}
-.night-only{display:none!important}
-[data-theme="dark"] .hero-photo{display:none}
-[data-theme="dark"] .scene.night-only{display:block!important}
-[data-theme="dark"] .seg.night-only{display:inline-flex!important}
+.hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 82%,transparent) 9%,color-mix(in srgb,var(--bg) 0%,transparent) 30%,color-mix(in srgb,var(--bg) 0%,transparent) 66%,color-mix(in srgb,var(--bg) 78%,transparent) 88%,var(--bg) 100%)}
+.hero-photo.night,[data-theme="dark"] .hero-photo.day{display:none}
+[data-theme="dark"] .hero-photo.night{display:block}
+/* the closing photograph keeps its posts on the left; in the dark theme a navy wash turns the afternoon to dusk */
+.hero-photo.closing img{object-position:22% 100%}
+.hero-photo.closing::after{background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 72%,transparent) 20%,color-mix(in srgb,var(--bg) 0%,transparent) 50%,color-mix(in srgb,var(--bg) 0%,transparent) 86%,var(--bg) 100%)}
+[data-theme="dark"] .hero-photo.closing::before{content:"";position:absolute;inset:0;background:#3A4E96;mix-blend-mode:multiply}
+[data-theme="dark"] .hero-photo.closing::after{background:linear-gradient(180deg,var(--bg) 0,color-mix(in srgb,var(--bg) 78%,transparent) 22%,color-mix(in srgb,var(--bg) 46%,transparent) 52%,color-mix(in srgb,var(--bg) 30%,transparent) 80%,var(--bg) 100%)}
 @media (max-width:760px),(orientation:portrait){
   .hero-photo img{object-position:76% 50%}
-  .hero-photo.mirrored img{object-position:76% 100%}
+  .hero-photo.closing img{object-position:30% 100%}
 }
 .hero>.wrap,.final>.wrap{width:100%}
 .hero-top{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:56px;align-items:end;padding-top:clamp(40px,8vh,96px)}
@@ -379,7 +379,9 @@ section{position:relative}
 .points p{color:var(--muted);font-size:16px}
 
 /* fee */
-.fee{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:72px;align-items:start}
+.fee{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:72px;align-items:stretch}
+/* the table grows to the simulator's height, so the two columns end on one line */
+.fee>.sched{height:100%}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r3);padding:34px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--lift)}
 .out{border-top:1px solid var(--line);padding-top:28px;display:grid;grid-template-columns:auto 1fr;gap:10px 36px;align-items:end}
 .out-n{font-family:var(--mono);font-weight:300;font-size:clamp(56px,6.2vw,84px);line-height:.9;letter-spacing:-.06em;font-variant-numeric:tabular-nums lining-nums}
@@ -612,6 +614,7 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
 }
 @media (max-width:960px){
   .hero-top,.sec-head,.prob,.fee,.tok,.vote,.build,.faq{grid-template-columns:minmax(0,1fr);gap:44px}
+  .fee>.sched{height:auto}
   .hero-top{align-items:start;gap:34px}
   .read{max-width:420px}
   .faq-l{position:static}
@@ -659,6 +662,7 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   .vs div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
   .lrow,.lhead{grid-template-columns:60px minmax(0,1fr) auto;gap:10px}
   .lrow .nm .num{display:none}
+  .reg-full .lhead,.reg-full .lrow{grid-template-columns:60px minmax(0,1fr) auto;gap:10px}
   .steps{grid-template-columns:1fr}
   .steps>div,.steps>div+div{padding:22px 0;border-left:0;border-bottom:1px solid var(--line)}
   .steps>div:last-child{border-bottom:0}

@@ -17,19 +17,26 @@ export const SITE = {
 } as const;
 
 /** The hero background. One value, one place.
- *  - "photo" (the default, when NEXT_PUBLIC_HERO_IMAGE is empty): the shoreline photographs in /public/hero in the
- *    light theme, and the drawn navy shoreline in the dark theme.
- *  - "scene": the drawn shoreline in both themes.
- *  - any other value is an image path in /public that replaces both.
+ *  - "photo" (the default, when NEXT_PUBLIC_HERO_IMAGE is empty): the shoreline photographs in /public/hero, a
+ *    dawn cut in the light theme and a blue-hour cut in the dark theme, and the late-afternoon cut behind the
+ *    closing section.
+ *  - any other value is an image path in /public that replaces them all.
  *  The clock and the fee chart always stay on top. */
-export const HERO_BACKGROUND: "photo" | "scene" | `/${string}` = (process.env.NEXT_PUBLIC_HERO_IMAGE as `/${string}` | "scene") || "photo";
+export const HERO_BACKGROUND: "photo" | `/${string}` = (process.env.NEXT_PUBLIC_HERO_IMAGE as `/${string}`) || "photo";
 
-/** The default hero photographs: a wide one, and a tall one for portrait and narrow screens. */
-export const HERO_PHOTO = {
-  wide: { webp: "/hero/shore-wide.webp", jpg: "/hero/shore-wide.jpg", width: 1915, height: 821 },
-  tall: { webp: "/hero/shore-tall.webp", jpg: "/hero/shore-tall.jpg", width: 941, height: 1672 },
-  tallMedia: "(max-width: 760px), (orientation: portrait)",
-} as const;
+export interface PhotoSet {
+  wide: { webp: string; jpg: string; width: number; height: number };
+  tall: { webp: string; jpg: string; width: number; height: number };
+}
+const cut = (name: string, width: number, height: number) => ({ webp: `/hero/${name}.webp`, jpg: `/hero/${name}.jpg`, width, height });
+
+/** The photographs: a wide cut, and a tall cut for portrait and narrow screens. */
+export const PHOTOS: Record<"day" | "night" | "closing", PhotoSet> = {
+  day: { wide: cut("shore-wide", 1915, 821), tall: cut("shore-tall", 941, 1672) },
+  night: { wide: cut("shore-wide-dark", 1916, 821), tall: cut("shore-tall-dark", 941, 1672) },
+  closing: { wide: cut("closing-wide", 1915, 821), tall: cut("closing-tall", 941, 1672) },
+};
+export const TALL_MEDIA = "(max-width: 760px), (orientation: portrait)";
 
 export interface NavItem {
   href: string;

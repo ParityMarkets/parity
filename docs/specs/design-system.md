@@ -21,8 +21,12 @@ default) and a `[data-theme="dark"]` block that redefines them. Components are p
 Fonts (self-hosted through `next/font`): Instrument Serif for headings and big numbers, Instrument Sans for text,
 IBM Plex Mono for labels, figures and code. Labels are mono, 10.5 to 12 px, uppercase, letter-spaced `.09em`.
 
-Spacing: `--pad` 32 px (20 px under 600 px), `--max` 1240 px content width, sections `clamp(96px,13vw,184px)`.
-Easing: `--ease` `cubic-bezier(.2,.7,.2,1)`.
+Spacing is one scale, `--s1` to `--s10` (4, 8, 12, 16, 24, 32, 48, 64, 96, 128 px). Type is one scale, `--t-label`
+to `--t-h1`. Radii: `--r1` 4, `--r2` 8, `--r3` 14 px and `--pill`. `--pad` 32 px (20 px under 600 px), `--max` 1240 px
+content width, `--hh` header height, sections `clamp(96px,12vw,168px)`. Easing: `--ease` `cubic-bezier(.2,.7,.2,1)`.
+
+Rules carry the structure, not boxes: `--rule` (the text colour, 1 px) opens a block, `--line` and `--hair` divide
+inside it. Every figure is IBM Plex Mono with tabular lining numerals; words in a figure slot use `.w` (serif).
 
 ## Contrast (WCAG, measured)
 
@@ -41,30 +45,34 @@ Every text pair meets AA (4.5) in both themes.
 
 | Class | What |
 |---|---|
-| `.hdr`, `.nav`, `.mnav`, `.ico`, `.burger` | header, section nav, phone menu, icon buttons |
-| `.btn` + `.btn-a` (amber), `.btn-g` (ghost), `.btn-ink`, `.btn-s` (small), `.btn-block` | buttons |
+| `.hdr`, `.logo` (`.logo-mark` slot + `.logo-name`), `.nav`, `.mnav`, `.ico`, `.burger` | header, section nav, phone menu, icon buttons |
+| `.mbar` | the market bar under the header on every inner page: session, New York time, next bell, fee now, wallet |
+| `.btn` + `.btn-a` (amber), `.btn-g` (ghost), `.btn-ink`, `.btn-s` (small), `.btn-block`, `.btn-t` (text) | buttons |
 | `.wrap` | centred content column |
-| `.page`, `.page-head` | inner page frame and title row |
-| `.kicker`, `.mono`, `.serif`, `.sub`, `.lede` | type helpers |
-| `.box`, `.panel` | bordered panels (`.panel` is the larger, blurred one) |
-| `.stat` | a labelled figure |
+| `.page`, `.page-head`, `.section`, `.sec-k` | inner page frame, title block, sections and their title row |
+| `.kicker`, `.mono`, `.serif`, `.sub`, `.lede` | type helpers; a kicker is a folio line (number, rule, name) |
+| `.stats` + `.stat` | a strip of labelled figures under one rule |
+| `.box` (+ `.box-k`), `.panel` | bordered panels (`.panel` is the larger, blurred one) |
+| `.ticket`, `.leg`, `.flip`, `.slip`, `.ticket-note`, `.receipt`, `.big-n`, `.quote`, `.bar` | the swap ticket and the receipt beside it |
+| `.sched` | the fee by New York session, the current one marked |
+| `.ledger`, `.lrow`, `.reg-full` | the verified token registry |
 | `.pill` (`.live`, `.warn`) | state chips |
-| `.tbl`, `.tbl-wrap` | data tables; numbers right-aligned in `.r` cells |
-| `.empty` | an empty state that says why it is empty |
+| `.tbl`, `.tbl-wrap`, `.tbl.stack` | data tables; `.stack` turns rows into labelled ledgers on a phone (`data-l`) |
+| `.empty` (+ `.empty-k`, `.empty-a`), `.loading` | a state with nothing to show yet, and a read in flight |
 | `.input`, `.select`, `.label`, `.hint`, `.err`, `.ok` | forms |
 | `.seg`, `.seg-a`, `.chips` | segmented controls |
-| `.leg`, `.flip`, `.quote` | the swap form |
 | `.lockbar` | 52 ticks of a lock |
-| `.prose`, `.docs`, `.docs-nav` | docs and legal text |
-| `.states`, `.fig`, `.ledger`, `.cards`, `.term`, `.tabs` | homepage blocks |
-| `.toast` | a transaction message |
+| `.subnav`, `.docs`, `.toc`, `.pager`, `.prose` | docs and legal: section strip, article, contents list, pager |
+| `.hero-photo` (`.day`, `.night`, `.closing`), `.hero-image` | hero background layers (the photographs, or the owner image) |
+| `.states`, `.fig`, `.cards`, `.term`, `.tabs` | homepage blocks |
 
-React pieces in `web/components`: `Header`, `Footer`, `Mark` (the one file to swap for the real logo), `Boundary`
-(wraps every section that shows chain or engine data), `Live` (engine state on the client), `Wallet`.
+React pieces in `web/components`: `Header`, `Footer`, `MarketBar`, `Mark` (the one file to swap for the real logo),
+`Boundary` (wraps every section that shows chain or engine data), `Live` (engine state on the client), `Wallet`,
+`PageHead` (with `Empty`, `Loading`, `SecHead`), `Registry`, `app/SessionSchedule`.
 
 ## Rules
 
 - Grids align and cards in a row are the same height; nothing half filled.
 - Numbers always go through `web/lib/format.ts`; amounts are exact decimal strings or bigint raw units.
-- No left sidebar. Mobile: the nav folds into the burger under 1080 px; every grid collapses to one column under
+- No left sidebar: docs and legal use a strip across the top and a contents list on the right. Mobile: the nav folds into the burger under 1080 px; every grid collapses to one column under
   600 px; tables scroll sideways inside `.tbl-wrap`, never the page.

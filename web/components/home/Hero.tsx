@@ -7,30 +7,11 @@ import { duration, pips } from "@/lib/format";
 import { sessionProgress } from "@/lib/clock";
 import { Arrow } from "../Icons";
 import { HeroPhoto } from "./HeroPhoto";
-import { makeScene, type Light, type SceneHandle } from "./scene";
 
 const PHOTO = HERO_BACKGROUND === "photo";
-const DRAWN = PHOTO || HERO_BACKGROUND === "scene";
 
 const H = 3600;
 const DAY = 86400;
-type Preview = "now" | "pre" | "regular" | "after" | "closed";
-
-function lightFor(s: Session, p: number): Light {
-  if (s === "regular") return { fog: 0.2, lit: 1, lx: 0.34 + 0.32 * p };
-  if (s === "pre") return { fog: 0.82 - 0.34 * p, lit: 0.22 + 0.55 * p, lx: 0.3 };
-  if (s === "after") return { fog: 0.34 + 0.38 * p, lit: 0.78 - 0.56 * p, lx: 0.7 };
-  return { fog: 0.94, lit: 0.05, lx: 0.5 };
-}
-
-/** How far through the current session we are (0..1), for the light's position. */
-function progress(ts: number): number {
-  const { day, sec } = nyParts(ts);
-  const s = sessionAt(ts);
-  const span: Record<string, [number, number]> = { pre: [4 * H, 9.5 * H], regular: [9.5 * H, closeSec(day)], after: [closeSec(day), closeSec(day) + 4 * H] };
-  const r = span[s];
-  return r ? Math.min(1, Math.max(0, (sec - r[0]) / (r[1] - r[0]))) : 0.5;
-}
 
 function guardAt(ts: number): number {
   const s = sessionAt(ts);
@@ -101,39 +82,14 @@ function weekSvg(W: number, now: number): string {
 }
 
 export function Hero() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const hero = useRef<HTMLElement>(null);
-  const band = useRef<HTMLDivElement>(null);
   const week = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<number | null>(null);
-  const [preview, setPreview] = useState<Preview>("now");
-  const previewRef = useRef<Preview>("now");
-  const sceneRef = useRef<SceneHandle | null>(null);
 
   useEffect(() => {
     const tick = () => setNow(Math.floor(Date.now() / 1000));
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    if (!DRAWN || !canvas.current) return;
-    const s = makeScene(canvas.current, {
-      dark: PHOTO,
-      geo: (w, h) => {
-        const hb = hero.current!.getBoundingClientRect();
-        const bb = band.current!.getBoundingClientRect();
-        return { hz: 1 - (bb.top - hb.top + bb.height * 0.24) / h, band: (bb.height * 0.76) / h };
-      },
-      target: () => {
-        const ts = Math.floor(Date.now() / 1000);
-        const p = previewRef.current;
-        return p === "now" ? lightFor(sessionAt(ts), progress(ts)) : lightFor(p, 0.5);
-      },
-    });
-    sceneRef.current = s;
-    return () => s?.destroy();
   }, []);
 
   const minute = now === null ? null : Math.floor(now / 60);
@@ -150,7 +106,6 @@ export function Hero() {
       else week.current.appendChild(tmp.firstChild!);
     };
     draw();
-    sceneRef.current?.poke();
     window.addEventListener("resize", draw);
     return () => window.removeEventListener("resize", draw);
   }, [minute]);
@@ -159,17 +114,13 @@ export function Hero() {
   const bell = c ? (c.session === "regular" ? { l: "Closing bell", v: "in " + duration(c.nextClose - c.ts) } : { l: "Opening bell", v: "in " + duration(c.nextOpen - c.ts) }) : null;
   const cls = c ? (c.session === "regular" ? "is-open" : c.session === "closed" ? "" : "is-thin") : "";
 
-  const pick = (p: Preview) => {
-    previewRef.current = p;
-    setPreview(p);
-    sceneRef.current?.poke();
-  };
-
   return (
-    <section className={`hero${DRAWN ? "" : " has-image"}${PHOTO ? " has-photo" : ""}`} id="hero" ref={hero}>
-      {PHOTO ? <HeroPhoto className="hero-photo" eager /> : null}
-      {DRAWN ? (
-        <canvas className={`scene${PHOTO ? " night-only" : ""}`} ref={canvas} aria-hidden="true" />
+    <section className={`hero${PHOTO ? " has-photo" : " has-image"}`} id="hero">
+      {PHOTO ? (
+        <>
+          <HeroPhoto set="day" eager />
+          <HeroPhoto set="night" eager />
+        </>
       ) : (
         <div className="hero-image" style={{ backgroundImage: `url(${HERO_BACKGROUND})` }} aria-hidden="true" />
       )}
@@ -195,22 +146,13 @@ export function Hero() {
           <div className="read-row"><span className="mono">Stale-price swap</span><b>{c ? modeText(c.session, c.ts) : " "}</b></div>
         </aside>
       </div>
-      <div className="hero-band" ref={band}></div>
+      <div className="hero-band"></div>
       <div className="wrap hero-chart" data-r="" style={{ ["--d" as string]: 5 }}>
         <div className="ch-head">
           <div className="legend mono">
             <span className="l1"><i></i>Guard on a swap that moves away from the real price</span>
             <span className="l3"><i></i>Market open</span>
           </div>
-          {DRAWN ? (
-            <div className={`seg${PHOTO ? " night-only" : ""}`} role="group" aria-label="Preview the light">
-              {(["now", "pre", "regular", "after", "closed"] as Preview[]).map((p) => (
-                <button key={p} aria-pressed={preview === p} onClick={() => pick(p)}>
-                  {p === "regular" ? "Open" : p === "now" ? "Now" : p === "pre" ? "Pre" : p === "after" ? "After" : "Closed"}
-                </button>
-              ))}
-            </div>
-          ) : null}
         </div>
         <div className="week" ref={week}></div>
       </div>
