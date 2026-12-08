@@ -65,6 +65,9 @@ Every text pair meets AA (4.5) in both themes.
 | `.subnav`, `.docs`, `.toc`, `.pager`, `.prose` | docs and legal: section strip, article, contents list, pager |
 | `.hero-photo` (`.day`, `.night`, `.closing`), `.hero-image` | hero background layers (the photographs, or the owner image) |
 | `.states`, `.fig`, `.cards`, `.term`, `.tabs` | homepage blocks |
+| `.more` | the "Full page" link at the foot of a homepage section |
+| `.page.site`, `.sp` + `.sp-h`, `.duo`, `.facts` + `.fact`, `.act`, `.onward` | site pages: frame, numbered part, two columns, a ledger of facts, the way into the app, the pages to read next |
+| `.strip`, `.curve`, `.worked`, `.fsplit`, `.reg-row`, `.night.inner`, `.term.fit` | site page figures: session strips, the weight curve, one swap beside its receipt, who a fee is paid to, the registry with whole addresses, the night band, code sized to its code |
 
 React pieces in `web/components`: `Header`, `Footer`, `MarketBar`, `Mark` (the one file to swap for the real logo),
 `Boundary` (wraps every section that shows chain or engine data), `Live` (engine state on the client), `Wallet`,

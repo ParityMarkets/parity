@@ -1,14 +1,21 @@
 # Site map and copy
 
 Every page has the same chrome: full-width header (the P mark alone top left, section nav, GitHub and X icons, theme
-toggle, "Launch app" top right) and the same footer. The homepage nav jumps to its sections; every other page's nav
-lists the app's sections. No left sidebar anywhere.
+toggle, "Launch app" top right) and the same footer. On the homepage and on the seven site pages the nav lists the
+site pages, with the open one marked; on the app's pages it lists the app's sections. No left sidebar anywhere.
 
 ## Pages
 
 | Path | Page | What it shows | Data |
 |---|---|---|---|
 | `/` | Home | Hero with the live New York clock, fee readout and the week of guards; problem; fee simulator; real tokens; lock and vote; for LPs; builders; FAQ | clock (local), engine state |
+| `/problem` | The problem | The week in hours, a week and a day as strips of sessions, the stale-price figure, the four cases (overnight, weekend, holiday, the open) with Parity's answer to each, one gap in two pools | SDK clock and fee |
+| `/fee` | The fee | The live market clock, every session with its guard, the week chart, the simulator with swap size and hours closed, one swap line by line, who the fee is paid to, kept for LPs | SDK clock and fee, engine |
+| `/tokens` | Real tokens | Every verified token with its whole contract address and feeds, lookalikes found by the scanner, how a token gets listed, halts, splits and dividends | SDK addresses, engine |
+| `/lock-and-vote` | Lock and vote, explained | The weight curve, the lock calculator, the epoch running now, where a swap fee goes, bribes, the burn; leads into `/vote` | SDK fee settings, local clock |
+| `/liquidity` | For liquidity providers, explained | The four protections, managed vaults, kept for LPs, each pool's gap replays; leads into `/lp` | SDK fee settings, engine |
+| `/builders` | For builders | The builders panel, SDK, MCP server, API and rate tape with the docs' own code; leads into `/docs` | static, engine |
+| `/faq` | Questions | Every question, sorted by topic (`web/lib/faq.ts`); the homepage shows eight of them | static |
 | `/app` | Swap | Pair picker, amount, live quote: real price, pool price, gap, every fee part, minimum received; approve (Permit2) and swap | engine + chain + wallet |
 | `/pools` | Pools | Every Parity pool: real price, pool price, gap, buy and sell fee now, liquidity, 24 h volume and fees, kept for LPs | engine |
 | `/pools/[id]` | Pool | One pool: prices, gap, fee for each direction, kept for LPs (all time, stale-price swaps, the largest one, share of LP fees, the last closure), recent swaps with the fee each paid, add and remove liquidity, vault | engine + chain + wallet |
@@ -35,8 +42,13 @@ lists the app's sections. No left sidebar anywhere.
 - "Kept for LPs" is the gap fees and guards that stale-price traders paid to liquidity providers, counted from
   real swaps. Never what another pool would have lost. Spec: `docs/specs/kept-and-gap-replays.md`.
 - The Parity token is "the Parity token"; its ticker is read from `NEXT_PUBLIC_TOKEN_SYMBOL` at build time.
-- How the token launched and where its tax goes are not described on the site.
+- How the token launched and how its tax is divided are not described on the site. The burn is (`/lock-and-vote`):
+  what the burn contract does and that the supply falls, never the shares.
 
 ## Homepage sections (ids checked by the smoke test)
 
 `hero`, `problem`, `fee`, `tokens`, `vote`, `lps`, `builders`, `faq`, `final`.
+
+The homepage keeps every section in full. Seven of them (`problem` to `faq`) end on a "Full page" link into the site
+page that tells the same story at length (`SITE_PAGES` in `web/lib/site.ts`). Every site page has its own title,
+description and share card, three links onward, and the closing call (Launch app, Try practice mode).
