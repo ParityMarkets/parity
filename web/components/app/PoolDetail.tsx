@@ -1,6 +1,6 @@
 "use client";
 import { useLive } from "../Live";
-import { Empty } from "../PageHead";
+import { Empty, SecHead } from "../PageHead";
 import { Boundary } from "../Boundary";
 import { ago, compactUsd, pips, price } from "@/lib/format";
 import type { FeeQuote, PoolRow, SwapRow } from "@/lib/types";
@@ -13,17 +13,25 @@ interface Props {
 }
 
 function FeeCard({ title, f, note }: { title: string; f: FeeQuote | null; note: string }) {
+  const sum = f ? f.low + f.gap + f.guard + f.launch + f.reversal || 1 : 1;
   return (
     <div className="box">
-      <span className="mono muted">{title}</span>
-      <div className="out-n" style={{ fontSize: 56, margin: "10px 0 14px" }}>{f ? (f.total / 10_000).toFixed(2) : "-"}<small>%</small></div>
+      <div className="box-k mono"><span>{title}</span><span>{f?.fault ? "Price check" : "Live"}</span></div>
+      <div className="big-n" style={{ marginTop: 0 }}>{f ? (f.total / 10_000).toFixed(2) : "-"}<small>%</small></div>
       {f ? (
-        <div className="quote" style={{ marginTop: 0 }}>
-          <div><span>Low fee</span><b>{pips(f.low)}</b></div>
-          <div><span>Gap fee</span><b>{pips(f.gap)}</b></div>
-          <div><span>Clock guard</span><b>{pips(f.guard)}</b></div>
-          {f.launch ? <div><span>Launch step</span><b>{pips(f.launch)}</b></div> : null}
-        </div>
+        <>
+          <div className="bar" aria-hidden="true">
+            <i className="b1" style={{ width: `${(f.low / sum) * 100}%` }} />
+            <i className="b2" style={{ width: `${(f.gap / sum) * 100}%` }} />
+            <i className="b3" style={{ width: `${((f.guard + f.launch + f.reversal) / sum) * 100}%` }} />
+          </div>
+          <div className="quote">
+            <div><span>Low fee</span><b>{pips(f.low)}</b></div>
+            <div><span>Gap fee</span><b>{pips(f.gap)}</b></div>
+            <div><span>Clock guard</span><b>{pips(f.guard)}</b></div>
+            {f.launch ? <div><span>Launch step</span><b>{pips(f.launch)}</b></div> : null}
+          </div>
+        </>
       ) : null}
       <p className="hint">{note}</p>
     </div>
@@ -50,11 +58,11 @@ function Spark({ points }: { points: { ts: number; gapPips: number | null }[] })
 export function PoolDetail({ id, initial }: Props) {
   const { state } = useLive();
   const live = state.pools.find((p) => p.id === id) ?? initial?.pool ?? null;
-  if (!live) return <Empty title="Not available">This pool could not be read from the engine. It may not exist, or the engine may be away for a moment.</Empty>;
+  if (!live) return <Empty label="Engine" title="Not available">This pool could not be read from the engine. It may not exist, or the engine may be away for a moment.</Empty>;
   const swaps = initial?.swaps ?? [];
   return (
     <>
-      <div className="grid4">
+      <div className="stats">
         <div className="stat"><span>Real price</span><b>{price(live.refPrice)}</b><small>{live.refSource === "closed-feed" ? "24/7 reference feed" : "Chainlink feed"}{live.feedUpdatedAt ? `, ${ago(live.feedUpdatedAt)}` : ""}</small></div>
         <div className="stat"><span>Pool price</span><b>{price(live.poolPrice)}</b><small>{live.quote} per {live.stock}</small></div>
         <div className="stat"><span>Gap</span><b className={live.gapPips !== null && live.gapPips > 5000 ? "down" : undefined}>{pips(live.gapPips)}</b><small>{live.gapSide === "above" ? "pool above the real price" : live.gapSide === "below" ? "pool below the real price" : "at the real price"}</small></div>
@@ -62,7 +70,7 @@ export function PoolDetail({ id, initial }: Props) {
       </div>
 
       {live.halted ? (
-        <div className="section"><Empty title="Swaps are paused">The stock&apos;s price feed is paused for a corporate action, or the pool is paused. Liquidity can still be removed.</Empty></div>
+        <div className="section"><Empty label="Paused" title="Swaps are paused">The stock&apos;s price feed is paused for a corporate action, or the pool is paused. Liquidity can still be removed.</Empty></div>
       ) : null}
 
       <div className="section grid2">
@@ -72,7 +80,7 @@ export function PoolDetail({ id, initial }: Props) {
 
       {initial?.history?.length ? (
         <div className="section">
-          <h2 className="h2">Gap, last 24 hours</h2>
+          <SecHead title="Gap, last 24 hours" note="Amber is beyond the band" />
           <Spark points={initial.history} />
         </div>
       ) : null}
@@ -83,7 +91,7 @@ export function PoolDetail({ id, initial }: Props) {
       </div>
 
       <div className="section">
-        <h2 className="h2">Recent swaps</h2>
+        <SecHead title="Recent swaps" note={swaps.length ? `${swaps.length} shown` : undefined} />
         {swaps.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
@@ -93,7 +101,7 @@ export function PoolDetail({ id, initial }: Props) {
               <tbody>
                 {swaps.map((s) => (
                   <tr key={s.tx + s.ts + s.amountStock}>
-                    <td>{ago(s.ts)}</td>
+                    <td className="muted">{ago(s.ts)}</td>
                     <td className={s.side === "buy" ? "up" : "down"}>{s.side === "buy" ? "Buy" : "Sell"}</td>
                     <td className="r num">{price(s.amountStock)}</td>
                     <td className="r num">{price(s.amountQuote)}</td>
@@ -106,7 +114,7 @@ export function PoolDetail({ id, initial }: Props) {
             </table>
           </div>
         ) : (
-          <Empty title="No swaps yet">Swaps through this pool will be listed here with the fee each one paid.</Empty>
+          <Empty label="Empty" title="No swaps yet">Swaps through this pool will be listed here with the fee each one paid.</Empty>
         )}
       </div>
     </>

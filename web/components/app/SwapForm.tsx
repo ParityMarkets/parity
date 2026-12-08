@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ASSETS, ERC20_ABI, Parity, formatFixed, parseFixed, type ListedAsset, type PoolInfo, type Quote } from "parity-sdk";
 import { useLive } from "../Live";
 import { useWallet } from "../Wallet";
-import { Empty } from "../PageHead";
+import { Arrow } from "../Icons";
+import { SessionSchedule } from "./SessionSchedule";
 import { publicClient } from "@/lib/chain";
 import { pips, price } from "@/lib/format";
 import { EXPLORER_TX, sendAll, txError } from "@/lib/tx";
@@ -30,8 +31,11 @@ export function SwapForm() {
       set.add(p.stockToken.toLowerCase());
       set.add(p.quoteToken.toLowerCase());
     }
-    return ASSETS.filter((a) => set.has(a.token));
+    // before any pool is open the ticket lists the verified registry, with nothing to press
+    return state.pools.length ? ASSETS.filter((a) => set.has(a.token)) : ASSETS.filter((a) => a.symbol !== "WETH");
   }, [state.pools]);
+  const offline = !freshAt && !state.updatedAt;
+  const shut = offline || !state.pools.length;
 
   const [sell, setSell] = useState("USDG");
   const [buy, setBuy] = useState("NVDA");
@@ -66,7 +70,7 @@ export function SwapForm() {
   // quote after typing settles
   const want = `${sell}>${buy}:${amount}:${wallet.address ?? ""}`;
   useEffect(() => {
-    if (!amount || Number(amount) <= 0 || sell === buy || !tokens.length) return;
+    if (shut || !amount || Number(amount) <= 0 || sell === buy || !tokens.length) return;
     let alive = true;
     setQ((o) => ({ ...o, for: want, loading: true, error: null }));
     const t = setTimeout(() => {
@@ -79,11 +83,11 @@ export function SwapForm() {
       alive = false;
       clearTimeout(t);
     };
-  }, [want, amount, sell, buy, parity, tokens.length, wallet.address]);
+  }, [want, amount, sell, buy, parity, tokens.length, wallet.address, shut]);
 
   // balances of the two tokens
   useEffect(() => {
-    if (!wallet.address) return;
+    if (!wallet.address || shut) return;
     let alive = true;
     const list = tokens.filter((t) => t.symbol === sell || t.symbol === buy);
     Promise.all(list.map((t) => publicClient().readContract({ address: t.token, abi: ERC20_ABI, functionName: "balanceOf", args: [wallet.address!] }) as Promise<bigint>))
@@ -92,14 +96,11 @@ export function SwapForm() {
     return () => {
       alive = false;
     };
-  }, [wallet.address, sell, buy, tokens, done]);
-
-  if (!freshAt && !state.updatedAt) return <Empty title="The engine is not reachable">Prices and pools come from the Parity engine, which is not answering right now. This page refreshes on its own. <Link href="/practice">Practice mode</Link> works with the last known prices.</Empty>;
-  if (!state.pools.length) return <Empty title="No pools to swap in yet">{state.contracts.hook ? "No pool has been opened through the Parity hook yet." : "The Parity hook is not deployed on Robinhood Chain yet, so there is nothing to swap."} You can try the same screen with a practice balance in <Link href="/practice">practice mode</Link>.</Empty>;
+  }, [wallet.address, sell, buy, tokens, done, shut]);
 
   const sellA = tokens.find((t) => t.symbol === sell) as ListedAsset | undefined;
   const buyA = tokens.find((t) => t.symbol === buy) as ListedAsset | undefined;
-  const quote = q.for === want ? q.quote : null;
+  const quote = !shut && q.for === want ? q.quote : null;
   let amountRaw: bigint | null = null;
   try {
     amountRaw = sellA && amount ? parseFixed(amount, sellA.decimals) : null;
@@ -109,6 +110,8 @@ export function SwapForm() {
   const short = !!(wallet.address && sellA && amountRaw !== null && bal[sell] !== undefined && bal[sell]! < amountRaw);
   const minOut = quote ? Parity.minOut(quote, slip) : null;
   const hop = quote?.hops[0];
+  const one = quote && quote.hops.length === 1 ? quote.hops[0]!.fee : null;
+  const sum = one ? one.low + one.gap + one.guard + one.launch + one.reversal || 1 : 1;
 
   const flip = () => {
     setSell(buy);
@@ -135,71 +138,108 @@ export function SwapForm() {
   };
 
   return (
-    <div className="split">
-      <div className="swap" style={{ margin: 0, maxWidth: "none" }}>
+    <div className="split swap">
+      <div className="ticket">
+        <div className="ticket-h mono"><span>Swap</span><span>{shut ? "Not open yet" : "Robinhood Chain"}</span></div>
         <div className="leg">
-          <div className="label"><span>You sell</span><span>{wallet.address && bal[sell] !== undefined && sellA ? `Balance ${price(formatFixed(bal[sell]!, sellA.decimals))}` : ""}</span></div>
+          <div className="label"><span>You sell</span><span>{!shut && wallet.address && bal[sell] !== undefined && sellA ? `Balance ${price(formatFixed(bal[sell]!, sellA.decimals))}` : ""}</span></div>
           <div className="leg-row">
-            <input inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label="Amount to sell" />
+            <input inputMode="decimal" placeholder="0" value={amount} disabled={shut} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label="Amount to sell" />
             <select className="select" value={sell} onChange={(e) => setSell(e.target.value)} aria-label="Token to sell">
               {tokens.map((t) => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
             </select>
           </div>
         </div>
-        <button className="flip" onClick={flip} aria-label="Swap the two sides">
+        <button className="flip" onClick={flip} disabled={shut} aria-label="Swap the two sides">
           <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 1v12M1 10l3 3 3-3M10 13V1M7 4l3-3 3 3" /></svg>
         </button>
-        <div className="leg">
-          <div className="label"><span>You get</span><span>{wallet.address && bal[buy] !== undefined && buyA ? `Balance ${price(formatFixed(bal[buy]!, buyA.decimals))}` : ""}</span></div>
+        <div className="leg get">
+          <div className="label"><span>You get</span><span>{!shut && wallet.address && bal[buy] !== undefined && buyA ? `Balance ${price(formatFixed(bal[buy]!, buyA.decimals))}` : ""}</span></div>
           <div className="leg-row">
-            <input readOnly value={quote ? quote.amountOutText.slice(0, 14) : q.loading ? "..." : ""} placeholder="0" aria-label="Amount you get" />
+            <input readOnly disabled={shut} value={quote ? quote.amountOutText.slice(0, 14) : q.loading && !shut ? "..." : ""} placeholder="0" aria-label="Amount you get" />
             <select className="select" value={buy} onChange={(e) => setBuy(e.target.value)} aria-label="Token to buy">
               {tokens.filter((t) => t.symbol !== sell).map((t) => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
             </select>
           </div>
         </div>
 
-        <div className="field" style={{ marginTop: 18, marginBottom: 14 }}>
-          <div className="label"><span>Slippage</span><span>{(slip / 100).toFixed(2)}%</span></div>
-          <div className="chips">
-            {[10, 50, 100].map((v) => <button key={v} aria-pressed={slip === v} onClick={() => pickSlip(v)}>{(v / 100).toFixed(1)}%</button>)}
-          </div>
+        <div className="ticket-b">
+          {shut ? (
+            <>
+              <div className="ticket-note" role="status">
+                <b>{offline ? "The engine is not reachable" : "No pools to swap in yet"}</b>
+                <span>
+                  {offline
+                    ? "Prices and pools come from the Parity engine, which is not answering right now. This page refreshes on its own."
+                    : `${state.contracts.hook ? "No pool has been opened through the Parity hook yet." : "The Parity hook is not deployed on Robinhood Chain yet, so there is nothing to swap."} You can try the same screen with a practice balance in practice mode.`}
+                </span>
+              </div>
+              {offline ? (
+                <Link className="btn btn-g btn-block" href="/docs/fee">How the fee works <Arrow /></Link>
+              ) : (
+                <Link className="btn btn-a btn-block" href="/practice">Open practice mode <Arrow /></Link>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="slip">
+                <div className="label"><span>Slippage</span></div>
+                <div className="seg-a" role="group" aria-label="Slippage">
+                  {[10, 50, 100].map((v) => <button key={v} aria-pressed={slip === v} onClick={() => pickSlip(v)}>{(v / 100).toFixed(1)}%</button>)}
+                </div>
+              </div>
+              {!wallet.address ? (
+                <button className="btn btn-a btn-block" onClick={wallet.connect} data-wallet="connect">Connect wallet</button>
+              ) : !wallet.chainOk ? (
+                <button className="btn btn-a btn-block" onClick={wallet.switchChain}>Switch to Robinhood Chain</button>
+              ) : (
+                <button className="btn btn-a btn-block" disabled={!quote || short || !!step} onClick={go}>
+                  {step ? "Working..." : short ? `Not enough ${sell}` : quote ? `Swap ${sell} for ${buy}` : "Enter an amount"}
+                </button>
+              )}
+              {step ? <p className="hint" role="status">{step}</p> : null}
+              {err ? <p className="err" role="alert">{err}</p> : null}
+              {q.error && q.for === want ? <p className="err" role="alert">{q.error}</p> : null}
+              {done ? <p className="ok" role="status">Done: {done.text}. <a href={EXPLORER_TX + done.hash} target="_blank" rel="noopener">View on the explorer</a></p> : null}
+            </>
+          )}
         </div>
-
-        {!wallet.address ? (
-          <button className="btn btn-a btn-block" onClick={wallet.connect} data-wallet="connect">Connect wallet</button>
-        ) : !wallet.chainOk ? (
-          <button className="btn btn-a btn-block" onClick={wallet.switchChain}>Switch to Robinhood Chain</button>
-        ) : (
-          <button className="btn btn-a btn-block" disabled={!quote || short || !!step} onClick={go}>
-            {step ? "Working..." : short ? `Not enough ${sell}` : quote ? `Swap ${sell} for ${buy}` : "Enter an amount"}
-          </button>
-        )}
-        {step ? <p className="hint">{step}</p> : null}
-        {err ? <p className="err">{err}</p> : null}
-        {q.error && q.for === want ? <p className="err">{q.error}</p> : null}
-        {done ? <p className="ok">Done: {done.text}. <a href={EXPLORER_TX + done.hash} target="_blank" rel="noopener">View on the explorer</a></p> : null}
       </div>
 
-      <div className="box">
+      <div className="receipt">
         <h3>Before you sign</h3>
         {quote && hop ? (
-          <div className="quote">
-            <div><span>Session</span><b>{SESSIONS[hop.fee.session] ?? "-"}</b></div>
-            <div><span>Real price</span><b>{price(hop.pool.refPrice)}</b></div>
-            <div><span>Pool price</span><b>{price(hop.pool.poolPrice)}</b></div>
-            <div><span>Gap</span><b>{pips(quote.gapPips)}</b></div>
-            {quote.hops.map((h, i) => (
-              <div key={i}><span>Fee{quote.hops.length > 1 ? ` (${h.pool.stock}/${h.pool.quote})` : ""}</span><b>{pips(h.fee.total)} = {pips(h.fee.low)} low{h.fee.gap ? ` + ${pips(h.fee.gap)} gap` : ""}{h.fee.guard ? ` + ${pips(h.fee.guard)} guard` : ""}{h.fee.launch ? ` + ${pips(h.fee.launch)} launch` : ""}{h.fee.reversal ? ` + ${pips(h.fee.reversal)} reversal` : ""}</b></div>
-            ))}
-            {hop.fee.fault ? <div><span>Price check</span><b className="down">feed cannot be trusted, fault fee applies</b></div> : null}
-            <div><span>You get at least</span><b>{minOut !== null && buyA ? `${price(formatFixed(minOut, buyA.decimals))} ${buy}` : "-"}</b></div>
-            <div><span>Route</span><b>{quote.hops.map((h) => `${h.pool.stock}/${h.pool.quote}`).join(" then ")}</b></div>
-          </div>
+          <>
+            {one ? (
+              <>
+                <div className="big-n">{(one.total / 10_000).toFixed(2)}<small>% fee</small></div>
+                <div className="bar" aria-hidden="true">
+                  <i className="b1" style={{ width: `${(one.low / sum) * 100}%` }} />
+                  <i className="b2" style={{ width: `${(one.gap / sum) * 100}%` }} />
+                  <i className="b3" style={{ width: `${((one.guard + one.launch + one.reversal) / sum) * 100}%` }} />
+                </div>
+              </>
+            ) : null}
+            <div className="quote">
+              <div><span>Session</span><b>{SESSIONS[hop.fee.session] ?? "-"}</b></div>
+              <div><span>Real price</span><b>{price(hop.pool.refPrice)}</b></div>
+              <div><span>Pool price</span><b>{price(hop.pool.poolPrice)}</b></div>
+              <div><span>Gap</span><b>{pips(quote.gapPips)}</b></div>
+              {quote.hops.map((h, i) => (
+                <div key={i}><span>Fee{quote.hops.length > 1 ? ` (${h.pool.stock}/${h.pool.quote})` : ""}</span><b className="fee-line">{pips(h.fee.total)} = {pips(h.fee.low)} low{h.fee.gap ? ` + ${pips(h.fee.gap)} gap` : ""}{h.fee.guard ? ` + ${pips(h.fee.guard)} guard` : ""}{h.fee.launch ? ` + ${pips(h.fee.launch)} launch` : ""}{h.fee.reversal ? ` + ${pips(h.fee.reversal)} reversal` : ""}</b></div>
+              ))}
+              {hop.fee.fault ? <div><span>Price check</span><b className="down">feed cannot be trusted, fault fee applies</b></div> : null}
+              <div><span>You get at least</span><b>{minOut !== null && buyA ? `${price(formatFixed(minOut, buyA.decimals))} ${buy}` : "-"}</b></div>
+              <div><span>Route</span><b>{quote.hops.map((h) => `${h.pool.stock}/${h.pool.quote}`).join(" then ")}</b></div>
+            </div>
+            <p className="hint">The fee is what the Parity hook charges on this swap right now. It can change if the price or the session changes before your transaction lands; the minimum you set protects the amount you get.</p>
+          </>
         ) : (
-          <p className="muted">Enter an amount. The quote shows the real price from Chainlink, the pool&apos;s price, the gap between them and every part of the fee, before anything is signed.</p>
+          <>
+            <p>{shut ? "Every quote shows" : "Enter an amount. The quote shows"} the real price from Chainlink, the pool&apos;s price, the gap between them and every part of the fee, before anything is signed.</p>
+            <div style={{ marginTop: 24 }}><SessionSchedule /></div>
+          </>
         )}
-        <p className="hint">The fee is what the Parity hook charges on this swap right now. It can change if the price or the session changes before your transaction lands; the minimum you set protects the amount you get.</p>
       </div>
     </div>
   );

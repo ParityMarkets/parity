@@ -101,24 +101,25 @@ export function LiquidityPanel({ pool }: { pool: PoolRow }) {
 
   return (
     <div className="box">
+      <div className="box-k mono"><span>Your own position</span><span>{pool.stock} / {pool.quote}</span></div>
       <h3>Add liquidity</h3>
       <p>Your own position, in a range around the current price. Removing it is never paused.</p>
       <div className="field" style={{ marginTop: 16 }}>
         <div className="label"><span>Range</span><span>{range ? `ticks ${range.tickLower} to ${range.tickUpper}` : ""}</span></div>
-        <div className="chips" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+        <div className="chips four num">
           {PRESETS.map((p) => <button key={p.v} aria-pressed={preset === p.v} onClick={() => setPreset(p.v)}>{p.label}</button>)}
         </div>
       </div>
       <div className="field">
         <div className="label"><span>{stock.symbol}</span><span>{quoteRaw !== null ? `plus ${price(formatFixed(quoteRaw, quote.decimals))} ${quote.symbol}` : ""}</span></div>
-        <input className="input" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label={`${stock.symbol} to add`} />
+        <input className="input num" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label={`${stock.symbol} to add`} />
       </div>
       {w.address ? (
         <button className="btn btn-a btn-block" disabled={!stockRaw || !slot || !!step || pool.halted} onClick={add}>{step ? "Working..." : pool.halted ? "Paused" : "Add liquidity"}</button>
       ) : (
         <ConnectButton block />
       )}
-      {step ? <p className="hint">{step}</p> : null}
+      {step ? <p className="hint" role="status">{step}</p> : null}
       {msg ? <p className={msg.ok ? "ok" : "err"}>{msg.text} {msg.hash ? <a href={EXPLORER_TX + msg.hash} target="_blank" rel="noopener">View</a> : null}</p> : null}
       {mine.length ? (
         <div className="quote" style={{ marginTop: 20 }}>

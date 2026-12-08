@@ -39,7 +39,8 @@ export function VaultPanel({ pool }: { pool: PoolRow }) {
   if (!v || !stock || !quote) {
     return (
       <div className="box">
-        <h3>Managed vault</h3>
+        <div className="box-k mono"><span>Managed vault</span><span>None</span></div>
+        <h3>No vault on this pool</h3>
         <p>This pool has no managed vault. Vaults keep a position centred on the real price and move it when the market moves.</p>
       </div>
     );
@@ -92,6 +93,7 @@ export function VaultPanel({ pool }: { pool: PoolRow }) {
 
   return (
     <div className="box">
+      <div className="box-k mono"><span>Managed vault</span><span>{v.symbol}</span></div>
       <h3>Managed vault</h3>
       <p>Kept centred on the real price by a keeper; you hold shares. Withdrawals are never paused.</p>
       <div className="quote" style={{ marginTop: 12 }}>
@@ -103,7 +105,7 @@ export function VaultPanel({ pool }: { pool: PoolRow }) {
       </div>
       <div className="field" style={{ marginTop: 16 }}>
         <div className="label"><span>{stock.symbol} to deposit</span><span>{quoteRaw !== null ? `plus ${price(formatFixed(quoteRaw, quote.decimals))} ${quote.symbol}` : ""}</span></div>
-        <input className="input" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label={`${stock.symbol} to deposit`} />
+        <input className="input num" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label={`${stock.symbol} to deposit`} />
       </div>
       {w.address ? (
         <div className="grid2" style={{ gap: 8 }}>
@@ -113,7 +115,7 @@ export function VaultPanel({ pool }: { pool: PoolRow }) {
       ) : (
         <ConnectButton block />
       )}
-      {step ? <p className="hint">{step}</p> : null}
+      {step ? <p className="hint" role="status">{step}</p> : null}
       {msg ? <p className={msg.ok ? "ok" : "err"}>{msg.text} {msg.hash ? <a href={EXPLORER_TX + msg.hash} target="_blank" rel="noopener">View</a> : null}</p> : null}
     </div>
   );
