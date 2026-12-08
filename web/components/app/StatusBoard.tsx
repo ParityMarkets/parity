@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useLive } from "../Live";
-import { Empty } from "../PageHead";
+import { Empty, Loading, SecHead } from "../PageHead";
+import { useClock } from "../useClock";
 import { ago, duration } from "@/lib/format";
 
 interface Status {
@@ -22,6 +23,7 @@ const KEEPERS: Record<string, string> = {
 export function StatusBoard() {
   const { pulse } = useLive();
   const [s, setS] = useState<Status | null | "down">(null);
+  const clock = useClock(15_000);
   useEffect(() => {
     let alive = true;
     fetch("/api/engine/status", { cache: "no-store" })
@@ -32,21 +34,34 @@ export function StatusBoard() {
       alive = false;
     };
   }, [pulse]);
-  if (s === null) return <p className="muted">Asking the engine.</p>;
-  if (s === "down") return <Empty title="The engine is not answering">The site is up, but the engine that reads the chain did not answer. Prices, pools and the rate tape will come back when it does.</Empty>;
+  if (s === null) return <Loading>Asking the engine</Loading>;
+  if (s === "down") {
+    return (
+      <>
+        <div className="stats three">
+          <div className="stat"><span>Site</span><b className="w up">Running</b><small>this page was served just now</small></div>
+          <div className="stat"><span>Engine</span><b className="w down">Not answering</b><small>asked again on its own</small></div>
+          <div className="stat"><span>Market clock</span><b className="w">{clock ? clock.label : "New York"}</b><small>{clock ? `${clock.ny.time.slice(0, 5)} in New York` : "New York time"}</small></div>
+        </div>
+        <div className="section tight" style={{ marginTop: 40 }}>
+          <Empty label="Engine" title="The engine is not answering">The site is up, but the engine that reads the chain did not answer. Prices, pools and the rate tape will come back when it does.</Empty>
+        </div>
+      </>
+    );
+  }
   const behind = s.engine.chainHead !== null && s.engine.lastIndexedBlock !== null ? s.engine.chainHead - s.engine.lastIndexedBlock : null;
   return (
     <>
-      <div className="grid4">
-        <div className="stat"><span>Engine</span><b className={s.ok ? "up" : "down"}>{s.ok ? "Running" : "Behind"}</b><small>up {duration(Math.floor(Date.now() / 1000) - s.engine.startedAt)}, version {s.engine.version}</small></div>
+      <div className="stats">
+        <div className="stat"><span>Engine</span><b className={s.ok ? "w up" : "w down"}>{s.ok ? "Running" : "Behind"}</b><small>up {duration(Math.floor(Date.now() / 1000) - s.engine.startedAt)}, version {s.engine.version}</small></div>
         <div className="stat"><span>Indexed to</span><b>{s.engine.lastIndexedBlock?.toLocaleString("en-US") ?? "-"}</b><small>{behind === null ? "" : behind <= 50 ? "at the head of the chain" : `${behind.toLocaleString("en-US")} blocks behind`}</small></div>
-        <div className="stat"><span>Last pass</span><b>{ago(s.engine.lastIndexedAt)}</b><small>{s.engine.lastError ? "last error shown below" : "no errors"}</small></div>
+        <div className="stat"><span>Last pass</span><b className="w">{ago(s.engine.lastIndexedAt)}</b><small>{s.engine.lastError ? "last error shown below" : "no errors"}</small></div>
         <div className="stat"><span>Feeds fresh</span><b>{s.feeds.filter((f) => f.fresh).length} of {s.feeds.length}</b><small>in live market time</small></div>
       </div>
-      {s.engine.lastError ? <p className="err">{s.engine.lastError}</p> : null}
+      {s.engine.lastError ? <p className="err" role="alert">{s.engine.lastError}</p> : null}
 
       <div className="section">
-        <h2 className="h2">Keepers</h2>
+        <SecHead title="Keepers" note={`${s.keepers.filter((k) => k.on).length} of ${s.keepers.length} on`} />
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Keeper</th><th>Does</th><th>State</th><th className="r">Last run</th><th className="r">Last success</th></tr></thead>
@@ -55,9 +70,9 @@ export function StatusBoard() {
                 <tr key={k.name}>
                   <td className="pair">{k.name}</td>
                   <td className="muted">{KEEPERS[k.name] ?? ""}</td>
-                  <td>{!k.on ? <span className="pill">Off: no key or contract set</span> : k.lastError ? <span className="pill warn">Error</span> : <span className="pill live">On</span>}</td>
-                  <td className="r">{ago(k.lastRunAt)}</td>
-                  <td className="r">{ago(k.lastOkAt)}</td>
+                  <td>{!k.on ? <span className="pill" style={{ marginLeft: 0 }}>Off: no key or contract set</span> : k.lastError ? <span className="pill warn" style={{ marginLeft: 0 }}>Error</span> : <span className="pill live" style={{ marginLeft: 0 }}>On</span>}</td>
+                  <td className="r num">{ago(k.lastRunAt)}</td>
+                  <td className="r num">{ago(k.lastOkAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -66,7 +81,7 @@ export function StatusBoard() {
       </div>
 
       <div className="section">
-        <h2 className="h2">Queued changes</h2>
+        <SecHead title="Queued changes" note="48 hour timelock" />
         {s.timelock?.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
@@ -75,12 +90,12 @@ export function StatusBoard() {
             </table>
           </div>
         ) : (
-          <p className="muted">Nothing is queued in the timelock. Any change to a fee setting, a listing or the calendar shows here at least 48 hours before it can take effect.</p>
+          <Empty label="Clear" title="Nothing is queued">Nothing is queued in the timelock. Any change to a fee setting, a listing or the calendar shows here at least 48 hours before it can take effect.</Empty>
         )}
       </div>
 
       <div className="section">
-        <h2 className="h2">Price feeds</h2>
+        <SecHead title="Price feeds" note="Chainlink" />
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Asset</th><th>Feed</th><th className="r">Updated</th><th className="r">Age in live time</th><th className="r">Fresh</th></tr></thead>
@@ -89,7 +104,7 @@ export function StatusBoard() {
                 <tr key={f.feed}>
                   <td className="pair">{f.symbol}</td>
                   <td className="num muted hide-s" style={{ fontSize: 13 }}>{f.feed}</td>
-                  <td className="r">{ago(f.updatedAt)}</td>
+                  <td className="r num">{ago(f.updatedAt)}</td>
                   <td className="r num">{f.liveAge === null ? "-" : duration(f.liveAge)}</td>
                   <td className={`r ${f.fresh ? "up" : "down"}`}>{f.fresh ? "yes" : "no"}</td>
                 </tr>
