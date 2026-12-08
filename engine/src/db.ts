@@ -47,6 +47,28 @@ CREATE TABLE IF NOT EXISTS keeper_runs (
   name TEXT NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, detail TEXT, tx TEXT
 );
 CREATE INDEX IF NOT EXISTS keeper_runs_name ON keeper_runs (name, at);
+-- one row per Parity swap: its phase of the market day, the fee split into the low fee and the extra (gap fee plus
+-- guard), the LP part of both in the token paid in and in USDG at the Chainlink price of that swap (null: no price)
+CREATE TABLE IF NOT EXISTS swap_kept (
+  tx TEXT NOT NULL, log_index INTEGER NOT NULL, block INTEGER NOT NULL, ts INTEGER NOT NULL, pool_id TEXT NOT NULL,
+  fee_log INTEGER, phase TEXT NOT NULL, session INTEGER NOT NULL, zero_for_one INTEGER NOT NULL,
+  token_in TEXT NOT NULL, amount_in TEXT NOT NULL, amount_out TEXT NOT NULL, amount_stock TEXT NOT NULL, amount_quote TEXT NOT NULL,
+  lp_pips INTEGER NOT NULL, total_pips INTEGER NOT NULL, low_pips INTEGER NOT NULL, extra_pips INTEGER NOT NULL,
+  gap_pips INTEGER NOT NULL, guard_pips INTEGER NOT NULL, other_pips INTEGER NOT NULL, gap_pre INTEGER, gap_after INTEGER,
+  lp_fee TEXT NOT NULL, lp_extra TEXT NOT NULL, lp_fee_usdg TEXT, lp_extra_usdg TEXT,
+  ref_x96 TEXT, ref_source TEXT, ref_via TEXT, pool_x96 TEXT NOT NULL,
+  PRIMARY KEY (tx, log_index)
+);
+CREATE INDEX IF NOT EXISTS swap_kept_pool_ts ON swap_kept (pool_id, ts);
+CREATE INDEX IF NOT EXISTS swap_kept_ts ON swap_kept (ts);
+-- one replay per pool per market closure, written once when the closure is over and never changed
+CREATE TABLE IF NOT EXISTS gap_replays (
+  pool_id TEXT NOT NULL, closure TEXT NOT NULL, kind TEXT NOT NULL, close_at INTEGER NOT NULL, open_at INTEGER NOT NULL,
+  kept_usdg TEXT, swaps INTEGER NOT NULL, built_at INTEGER NOT NULL, body TEXT NOT NULL,
+  PRIMARY KEY (pool_id, closure)
+);
+CREATE TRIGGER IF NOT EXISTS gap_replays_no_update BEFORE UPDATE ON gap_replays BEGIN SELECT RAISE(ABORT, 'a gap replay is written once'); END;
+CREATE TRIGGER IF NOT EXISTS gap_replays_no_delete BEFORE DELETE ON gap_replays BEGIN SELECT RAISE(ABORT, 'a gap replay is written once'); END;
 `;
 
 export function openDb(path: string): DB {

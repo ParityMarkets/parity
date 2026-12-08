@@ -54,7 +54,9 @@ export function judge(asset: ListedAsset, main: FeedReading, now: number): { fre
   return { fresh: liveAge <= asset.feedHeartbeat, liveAge, wallAge };
 }
 
-export async function readAssets(client: PublicClient, assets: readonly ListedAsset[], now = Math.floor(Date.now() / 1000)): Promise<AssetReading[]> {
+/** Every asset's feeds and switches in one multicall, at the latest block or at `blockNumber` (the state at the end
+ *  of that block; a node that has pruned that state refuses, and the call throws). */
+export async function readAssets(client: Pick<PublicClient, "multicall">, assets: readonly ListedAsset[], now = Math.floor(Date.now() / 1000), blockNumber?: bigint): Promise<AssetReading[]> {
   const calls: { address: `0x${string}`; abi: typeof FEED_ABI | typeof STOCK_ABI; functionName: string }[] = [];
   for (const a of assets) {
     calls.push({ address: a.feed, abi: FEED_ABI, functionName: "latestRoundData" });
@@ -63,7 +65,7 @@ export async function readAssets(client: PublicClient, assets: readonly ListedAs
     calls.push({ address: a.token, abi: STOCK_ABI, functionName: "paused" });
     calls.push({ address: a.token, abi: STOCK_ABI, functionName: "uiMultiplier" });
   }
-  const res = (await client.multicall({ contracts: calls as never, allowFailure: true })) as unknown as { status: "success" | "failure"; result?: unknown }[];
+  const res = (await client.multicall({ contracts: calls as never, allowFailure: true, ...(blockNumber === undefined ? {} : { blockNumber }) })) as unknown as { status: "success" | "failure"; result?: unknown }[];
   return assets.map((asset, i) => {
     const at = (k: number) => res[i * 5 + k] as { status: "success" | "failure"; result?: unknown };
     const round = (k: number) => (at(k).status === "success" ? (at(k).result as [bigint, bigint, bigint, bigint, bigint]) : null);

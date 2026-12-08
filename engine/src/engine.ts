@@ -15,6 +15,8 @@ import { accountView, type AccountPart } from "./account.js";
 import { Vaults } from "./vaults.js";
 import { lpStats } from "./lp.js";
 import { Votes } from "./votes.js";
+import { FeedHistory } from "./kept/history.js";
+import { KeptLedger, RANGES, type Range } from "./kept/ledger.js";
 
 export interface Keeper {
   name: string;
@@ -37,6 +39,8 @@ export class Engine {
   server: Server | null = null;
   vaults: Vaults;
   votes: Votes;
+  history: FeedHistory;
+  kept: KeptLedger;
   startedAt = Math.floor(Date.now() / 1000);
   lastIndexedAt: number | null = null;
   private timers: NodeJS.Timeout[] = [];
@@ -67,6 +71,11 @@ export class Engine {
     this.votes = new Votes(this.client, this.cfg, this.live);
     this.accountParts.push(this.votes.accountPart);
     this.extraState.push(() => ({ epoch: this.votes.epoch }));
+    // chain time, so "this week" and the closures follow the chain the hook reads
+    const chainNow = () => this.live.updatedAt || Math.floor(Date.now() / 1000);
+    this.history = new FeedHistory(this.client, this.db, chainNow);
+    this.kept = new KeptLedger(this.db, this.history, this.cfg.contracts.hook, chainNow);
+    this.extraState.push(() => ({ kept: this.kept.headline() }));
   }
 
   earnings() {
@@ -87,7 +96,7 @@ export class Engine {
     const indexOk = this.lastIndexedAt !== null && now - this.lastIndexedAt < 300;
     return {
       ok: indexOk && !!this.live.updatedAt,
-      engine: { startedAt: this.startedAt, version: this.cfg.version, lastIndexedBlock: Number(this.indexer.cursor("initialize")), lastIndexedAt: this.lastIndexedAt, chainHead: this.indexer.head === null ? null : Number(this.indexer.head), lastError: this.indexer.lastError ?? this.live.lastError },
+      engine: { startedAt: this.startedAt, version: this.cfg.version, lastIndexedBlock: Number(this.indexer.cursor("initialize")), lastIndexedAt: this.lastIndexedAt, chainHead: this.indexer.head === null ? null : Number(this.indexer.head), keptThroughBlock: this.kept.keptThrough(), lastError: this.indexer.lastError ?? this.live.lastError ?? this.kept.lastError },
       keepers: this.keeperStatus(),
       feeds,
       timelock: this.timelockQueue(),
@@ -126,9 +135,20 @@ export class Engine {
       [/^\/api\/tape$/, () => ({ ticks: (this.db.prepare("SELECT t.ts, t.pool_id AS poolId, t.session, t.gap AS gapPips, t.fee_buy AS feeBuy, t.fee_sell AS feeSell FROM ticks t ORDER BY t.ts DESC LIMIT 100").all() as { poolId: string }[]).reverse().map((t) => ({ ...t, pair: this.pairOf(t.poolId) })) })],
       [new RegExp(`^/api/pools/${id}$`), (_r, _u, m) => this.pool(m[1]!.toLowerCase())],
       [new RegExp(`^/api/pools/${id}/swaps$`), (_r, _u, m) => ({ swaps: this.swaps(m[1]!.toLowerCase(), 200) })],
+      [/^\/api\/kept$/, (_r, u) => this.keptRange(u, undefined)],
+      [new RegExp(`^/api/pools/${id}/kept$`), (_r, u, m) => (this.kept.closures(m[1]!.toLowerCase(), 0) ? this.keptRange(u, m[1]!.toLowerCase()) : undefined)],
+      [new RegExp(`^/api/pools/${id}/gaps$`), (_r, _u, m) => this.kept.closures(m[1]!.toLowerCase())],
+      [new RegExp(`^/api/pools/${id}/gaps/(\\d{4}-\\d{2}-\\d{2})$`), (_r, _u, m) => this.kept.replay(m[1]!.toLowerCase(), m[2]!)],
       [/^\/api\/account\/(0x[0-9a-fA-F]{40})$/, (_r, _u, m) => accountView(this.db, this.client, this.live, m[1]!.toLowerCase(), this.accountParts)],
       ...this.extraRoutes,
     ];
+  }
+
+  /** GET .../kept?range=all|week|closure (all when absent; any other range is a 404). */
+  keptRange(u: URL, poolId: string | undefined) {
+    const r = u.searchParams.get("range") ?? "all";
+    if (!RANGES.includes(r as Range)) return undefined;
+    return this.kept.summary(r as Range, poolId);
   }
 
   pairOf(poolId: string): string {
@@ -201,6 +221,7 @@ export class Engine {
     this.server = await startApi(this.cfg.port, this.cfg.host, { routes: this.routes() }, this.stream);
     this.loop("index", this.cfg.pollMs, () => this.indexOnce().catch((e) => { this.indexer.lastError = describeRpcError(e); }));
     this.loop("live", 15_000, () => this.refreshOnce());
+    this.loop("kept", this.cfg.pollMs, () => this.kept.step().catch((e) => { this.kept.lastError = describeRpcError(e); }));
     if (this.cfg.lookalikeScan) this.loop("scan", 60_000, () => scanTokens(this.db, this.client));
     if (this.cfg.earningsSource === "nasdaq") this.loop("earnings", 6 * 3600_000, () => refreshFromNasdaq(ASSETS.filter((a) => a.kind === "stock").map((a) => a.symbol), this.cfg.earningsFile));
     for (const k of this.keepers) if (k.on) this.loop(k.name, k.everyMs, () => this.runKeeper(k));
