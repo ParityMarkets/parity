@@ -35,7 +35,19 @@ function glyphs(f, str, x, y, size, spacing) {
   for (const ch of str) {
     const g = f.charToGlyph(ch);
     if (prev) cx += f.getKerningValue(prev, g) * scale;
-    d.push(g.getPath(cx, y, size).toPathData({ decimalPlaces: 2, optimize: false, flipY: false }));
+    // serialise the outline ourselves: some glyphs (the italic o, the i) carry a NaN point in opentype.js;
+    // a broken coordinate takes the last good point so the letter still draws whole
+    let px = cx, py = y, out = "";
+    const fx = (v) => (Number.isFinite(v) ? v : px), fy = (v) => (Number.isFinite(v) ? v : py), n = (v) => +v.toFixed(2);
+    for (const c of g.getPath(cx, y, size).commands) {
+      if (c.type === "Z") { out += "Z"; continue; }
+      if (c.type === "Q") out += `Q${n(fx(c.x1))} ${n(fy(c.y1))} `;
+      else if (c.type === "C") out += `C${n(fx(c.x1))} ${n(fy(c.y1))} ${n(fx(c.x2))} ${n(fy(c.y2))} `;
+      else out += c.type;
+      px = fx(c.x); py = fy(c.y);
+      out += `${n(px)} ${n(py)}`;
+    }
+    d.push(out);
     cx += g.advanceWidth * scale + spacing;
     prev = g;
   }
