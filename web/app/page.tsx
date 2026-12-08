@@ -6,6 +6,7 @@ import { Builders } from "@/components/home/Builders";
 import { FeeSim } from "@/components/home/FeeSim";
 import { FinalScene } from "@/components/home/FinalScene";
 import { Hero } from "@/components/home/Hero";
+import { KeptLine } from "@/components/home/KeptLine";
 import { LockPreview } from "@/components/home/LockPreview";
 import { ProblemFigure } from "@/components/home/Problem";
 import { Reveal } from "@/components/home/Reveal";
@@ -69,6 +70,7 @@ export default function Home() {
             <StatesTable />
             <FeeSim />
           </div>
+          <Boundary label="Kept for liquidity providers"><KeptLine /></Boundary>
         </div>
       </section>
 

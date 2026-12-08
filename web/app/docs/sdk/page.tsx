@@ -12,7 +12,11 @@ quote.hops[0].fee;   // { total, low, gap, guard, launch, reversal, fault, sessi
 
 const approvals = await parity.approvals(trader, quote.sell.token, quote.amountIn);
 const swap = parity.prepareSwap(quote, { slippageBps: 50 });
-// send approvals, then swap, from the trader's wallet`;
+// send approvals, then swap, from the trader's wallet
+
+const week = await parity.kept("week");            // kept for LPs this week, per pool and in total, in USDG
+const closures = await parity.gaps(poolId);         // the pool's closures, newest first
+const replay = await parity.gap(poolId, "2026-12-11"); // one closure, from the close to the open`;
 
 const CLOCK = `import { readClock, computeFee } from "parity-sdk";
 

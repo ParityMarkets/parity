@@ -19,6 +19,8 @@ const TOOLS: [string, string][] = [
   ["quote", "Amount out, route and every part of the fee for a swap."],
   ["prepare_swap", "Unsigned transactions for the approvals and the swap, with a minimum out."],
   ["fee_model", "The fee formula on chosen inputs."],
+  ["kept_for_lps", "What stale-price swaps paid liquidity providers, per pool and in total, by range."],
+  ["gap_replay", "A pool's market closures, or one closure replayed from the close to the open."],
   ["practice_swap", "A swap with the session's practice balance at live prices."],
   ["practice_balance", "The practice balance, its value and its history."],
   ["listed_tokens", "The real tokens Parity accepts, with verified addresses."],

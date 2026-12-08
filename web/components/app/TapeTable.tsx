@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useLive } from "../Live";
 import { Empty, SecHead } from "../PageHead";
 import { useClock } from "../useClock";
+import Link from "next/link";
 import { ago, pips, price } from "@/lib/format";
+import { KIND_LABEL, closureDate, usdg } from "@/lib/kept";
 import type { TapeTick } from "@/lib/types";
 import { SessionSchedule } from "./SessionSchedule";
 
@@ -45,7 +47,7 @@ export function TapeTable() {
         <div className="tbl-wrap">
           <table className="tbl stack">
             <thead>
-              <tr><th>Pool</th><th>Session</th><th className="r">Real price</th><th className="r">Pool price</th><th className="r">Gap</th><th className="r">Buy fee</th><th className="r">Sell fee</th><th className="r hide-s">Feed</th></tr>
+              <tr><th>Pool</th><th>Session</th><th className="r">Real price</th><th className="r">Pool price</th><th className="r">Gap</th><th className="r">Buy fee</th><th className="r">Sell fee</th><th className="r hide-s">Feed</th><th className="r">Last closure</th></tr>
             </thead>
             <tbody>
               {state.pools.map((p) => (
@@ -58,6 +60,7 @@ export function TapeTable() {
                   <td className="r num" data-l="Buy fee">{pips(p.feeBuy?.total ?? null)}</td>
                   <td className="r num" data-l="Sell fee">{pips(p.feeSell?.total ?? null)}</td>
                   <td className="r num hide-s muted" data-l="Feed">{ago(p.feedUpdatedAt)}</td>
+                  <td className="r" data-l="Last closure">{lastClosure(p.id, state.kept?.pools[p.id]?.lastClosure ?? null)}</td>
                 </tr>
               ))}
             </tbody>
@@ -87,4 +90,11 @@ export function TapeTable() {
       {schedule}
     </>
   );
+}
+
+function lastClosure(poolId: string, c: { id: string; kind: string; keptUsdg: string | null } | null) {
+  if (!c) return <span className="muted">None yet</span>;
+  const kind = KIND_LABEL[c.kind as keyof typeof KIND_LABEL] ?? c.kind;
+  const kept = c.keptUsdg !== null && Number(c.keptUsdg) > 0 ? `, ${usdg(c.keptUsdg)} USDG` : "";
+  return <Link className="tape-gap" href={`/pools/${poolId}/gaps/${c.id}`}>{kind} {closureDate(c.id)}<span className="num">{kept}</span></Link>;
 }

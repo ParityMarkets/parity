@@ -137,6 +137,19 @@ export interface VaultInfo {
   depositsPaused: boolean;
 }
 
+/** The all-time "kept for LPs" total and, per pool, its figures and newest closure replay (engine KeptLedger.headline). */
+export interface KeptHeadline {
+  keptUsdg: string;
+  keptSwaps: number;
+  lpFeesUsdg: string;
+  sharePips: number | null;
+  swaps: number;
+  unpriced: number;
+  firstSwapAt: number | null;
+  throughTs: number | null;
+  pools: Record<string, { keptUsdg: string; keptSwaps: number; swaps: number; sharePips: number | null; lastClosure: { id: string; kind: string; keptUsdg: string | null; close: number; open: number } | null }>;
+}
+
 export interface EngineState {
   updatedAt: number;
   chainBlock: number | null;
@@ -149,6 +162,7 @@ export interface EngineState {
   contracts: Contracts;
   stats: { volume24hUsd: string; fees24hUsd: string; gapFees24hUsd: string; swaps24h: number; tvlUsd: string };
   vaults?: VaultInfo[];
+  kept?: KeptHeadline;
 }
 
 /** GET /api/account/:address */

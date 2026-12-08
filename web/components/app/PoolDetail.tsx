@@ -3,13 +3,18 @@ import { useLive } from "../Live";
 import { Empty, SecHead } from "../PageHead";
 import { Boundary } from "../Boundary";
 import { ago, compactUsd, pips, price } from "@/lib/format";
+import type { GapClosure, KeptFigures } from "parity-sdk";
 import type { FeeQuote, PoolRow, SwapRow } from "@/lib/types";
+import { KeptStrip } from "./KeptStrip";
 import { LiquidityPanel } from "./LiquidityPanel";
 import { VaultPanel } from "./VaultPanel";
 
 interface Props {
   id: string;
   initial: { pool: PoolRow | null; swaps: SwapRow[]; history: { ts: number; gapPips: number | null; feeBuy: number | null; feeSell: number | null }[] } | null;
+  /** this pool's kept for LPs, all time, and its newest written closure */
+  kept: KeptFigures | null;
+  lastClosure: GapClosure | null;
 }
 
 function FeeCard({ title, f, note }: { title: string; f: FeeQuote | null; note: string }) {
@@ -55,7 +60,7 @@ function Spark({ points }: { points: { ts: number; gapPips: number | null }[] })
   );
 }
 
-export function PoolDetail({ id, initial }: Props) {
+export function PoolDetail({ id, initial, kept, lastClosure }: Props) {
   const { state } = useLive();
   const live = state.pools.find((p) => p.id === id) ?? initial?.pool ?? null;
   if (!live) return <Empty label="Engine" title="Not available">This pool could not be read from the engine. It may not exist, or the engine may be away for a moment.</Empty>;
@@ -77,6 +82,8 @@ export function PoolDetail({ id, initial }: Props) {
         <FeeCard title={`Buy ${live.stock} now`} f={live.feeBuy} note={`A small buy of ${live.stock} with ${live.quote}.`} />
         <FeeCard title={`Sell ${live.stock} now`} f={live.feeSell} note={`A small sell of ${live.stock} for ${live.quote}.`} />
       </div>
+
+      <Boundary label="Kept for liquidity providers"><KeptStrip poolId={id} stock={live.stock} kept={kept} last={lastClosure} /></Boundary>
 
       {initial?.history?.length ? (
         <div className="section">
