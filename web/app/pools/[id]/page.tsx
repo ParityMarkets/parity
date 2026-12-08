@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Boundary } from "@/components/Boundary";
-import { ClockPill } from "@/components/ClockPill";
-import { ConnectButton } from "@/components/Wallet";
 import { PageHead } from "@/components/PageHead";
 import { PoolDetail } from "@/components/app/PoolDetail";
 import { engineGet } from "@/lib/engine";
@@ -25,7 +23,7 @@ export default async function PoolPage({ params }: { params: Promise<{ id: strin
   return (
     <main id="main" className="page">
       <div className="wrap">
-        <PageHead kicker="Pool" title={title} sub={data?.pool ? <span className="num" style={{ fontSize: 13 }}>{id}</span> : "The engine is not reachable right now, so this pool cannot be shown. This page refreshes on its own."} aside={<><ClockPill /><ConnectButton /></>} />
+        <PageHead kicker="Pool" title={title} sub={data?.pool ? <span className="num pool-id">{id}</span> : "The engine is not reachable right now, so this pool cannot be shown. This page refreshes on its own."} />
         <Boundary label="This pool">
           <PoolDetail id={id.toLowerCase()} initial={data} />
         </Boundary>

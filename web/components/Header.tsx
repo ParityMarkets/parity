@@ -38,6 +38,8 @@ export function Header() {
     return () => window.removeEventListener("scroll", on);
   }, [home]);
 
+  useEffect(() => setOpen(false), [path]);
+
   const toggleTheme = () => {
     const root = document.documentElement;
     const t = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
@@ -54,8 +56,8 @@ export function Header() {
     <header className={`hdr${stuck || !home ? " stuck" : ""}${open ? " open" : ""}`} id="hdr">
       <div className="hdr-in">
         <Link href="/" className="logo" aria-label="Parity home">
-          <Mark />
-          Parity
+          <span className="logo-mark"><Mark /></span>
+          <span className="logo-name">Parity</span>
         </Link>
         <nav className="nav" aria-label="Sections">
           {items.map((i) => (
@@ -66,11 +68,11 @@ export function Header() {
         </nav>
         <div className="hdr-r">
           <Social className="" />
+          <Link className="btn btn-a" href="/app">Launch app</Link>
           <button className="ico" id="theme" aria-label="Switch theme" onClick={toggleTheme}>
             <MoonIcon />
             <SunIcon />
           </button>
-          <Link className="btn btn-a" href="/app">Launch app</Link>
           <button className="ico burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             <BurgerIcon />
           </button>
@@ -78,7 +80,7 @@ export function Header() {
       </div>
       <div className="mnav" id="mnav">
         {items.map((i) => (
-          <Link key={i.href} href={i.href} onClick={() => setOpen(false)}>{i.label}</Link>
+          <Link key={i.href} href={i.href} className={active(i.href) ? "on" : undefined} onClick={() => setOpen(false)}>{i.label}</Link>
         ))}
         {home ? null : <Link href="/" onClick={() => setOpen(false)}>Home</Link>}
         <div className="soc"><Social className="m" /></div>

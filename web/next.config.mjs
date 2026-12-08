@@ -12,6 +12,8 @@ export default {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // BUILD_CPUS caps the build's worker count on a shared machine; unset, Next picks its own
+  ...(process.env.BUILD_CPUS ? { experimental: { cpus: Number(process.env.BUILD_CPUS) } } : {}),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

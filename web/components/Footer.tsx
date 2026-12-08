@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FOOTER, SITE } from "@/lib/site";
+import { FooterClock } from "./FooterClock";
 import { Mark } from "./Mark";
 
 export function Footer() {
@@ -7,9 +8,13 @@ export function Footer() {
     <footer>
       <div className="wrap">
         <div className="ft">
-          <div>
-            <Link href="/" className="logo"><Mark />Parity</Link>
+          <div className="ft-lead">
+            <Link href="/" className="logo" aria-label="Parity home">
+              <span className="logo-mark"><Mark /></span>
+              <span className="logo-name">Parity</span>
+            </Link>
             <p>{SITE.short} Built on Robinhood Chain.</p>
+            <FooterClock />
           </div>
           {FOOTER.map((col) => (
             <div key={col.title}>

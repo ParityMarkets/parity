@@ -76,18 +76,21 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ address, chainOk, provider, error, connect, switchChain, disconnect }}>{children}</Ctx.Provider>;
 }
 
-export function ConnectButton({ block = false }: { block?: boolean }) {
+/** The wallet button. Three states: connect, wrong network, connected (press to disconnect). `quiet` leaves the
+ *  error line to the caller (the market bar shows it under itself). */
+export function ConnectButton({ block = false, quiet = false }: { block?: boolean; quiet?: boolean }) {
   const w = useWallet();
+  const b = block ? " btn-block" : "";
   if (w.address && !w.chainOk) {
-    return <button className={`btn btn-a btn-s${block ? " btn-block" : ""}`} onClick={w.switchChain} data-wallet="switch">Switch to Robinhood Chain</button>;
+    return <button className={`btn btn-a btn-s${b}`} onClick={w.switchChain} data-wallet="switch">Switch to Robinhood Chain</button>;
   }
   if (w.address) {
-    return <button className={`btn btn-g btn-s${block ? " btn-block" : ""}`} onClick={w.disconnect} title="Disconnect" data-wallet="connected">{shortAddr(w.address)}</button>;
+    return <button className={`btn btn-g btn-s${b}`} onClick={w.disconnect} title="Disconnect" data-wallet="connected"><span className="addr-dot" aria-hidden="true"></span><span className="num">{shortAddr(w.address)}</span></button>;
   }
   return (
     <>
-      <button className={`btn btn-a btn-s${block ? " btn-block" : ""}`} onClick={w.connect} data-wallet="connect">Connect wallet</button>
-      {w.error ? <p className="err">{w.error}</p> : null}
+      <button className={`btn btn-a btn-s${b}`} onClick={w.connect} data-wallet="connect">Connect wallet</button>
+      {w.error && !quiet ? <p className="err">{w.error}</p> : null}
     </>
   );
 }

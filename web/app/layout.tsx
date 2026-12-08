@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from "next/font/goog
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Live } from "@/components/Live";
+import { MarketBar } from "@/components/MarketBar";
 import { WalletProvider } from "@/components/Wallet";
 import { getState } from "@/lib/engine";
 import { SITE } from "@/lib/site";
@@ -10,7 +11,7 @@ import "./globals.css";
 
 const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif", display: "swap" });
 const sans = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Live initial={state}>
           <WalletProvider>
             <Header />
+            <MarketBar />
             {children}
             <Footer />
           </WalletProvider>
