@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   applicationName: "Parity",
   openGraph: { type: "website", siteName: "Parity", title: `Parity. ${SITE.heroLine}`, description: SITE.description, images: [{ url: "/og.png", width: 1200, height: 630, alt: "Parity" }] },
   twitter: { card: "summary_large_image", title: `Parity. ${SITE.heroLine}`, description: SITE.description, images: ["/og.png"] },
-  icons: { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/favicon.ico?v=p", sizes: "any" }, { url: "/icon.svg?v=p", type: "image/svg+xml" }], apple: "/apple-touch-icon.png?v=p" },
   manifest: "/manifest.webmanifest",
 };
 
