@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="web/brand/mark.svg" width="72" alt="Parity">
+  <img src=".github/banner.png" alt="Parity, a fee that knows what hour it is">
 </p>
-
-<h1 align="center">Parity</h1>
 
 <p align="center">
   <b>An open source exchange built for tokenized stocks.</b><br>
