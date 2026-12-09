@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.png" alt="Parity, a fee that knows what hour it is">
+  <img src=".github/banner.jpg" alt="Parity, a fee that knows what hour it is">
 </p>
 
 <p align="center">
