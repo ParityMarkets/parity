@@ -25,7 +25,7 @@ export default function TokensPage() {
         <div className="stats">
           <div className="stat"><span>Stock tokens</span><b>{stocks.length}</b><small>Issued by Robinhood</small></div>
           <div className="stat"><span>Priced by</span><b className="w">Chainlink</b><small>One USD feed per token</small></div>
-          <div className="stat"><span>With a 24/7 feed</span><b>{closed.length}</b><small>{closed.map((a) => a.symbol).join(" and ")}</small></div>
+          <div className="stat"><span>With a 24/7 feed</span><b>{closed.length}</b><small>{closed.map((a) => a.symbol).join(", ").replace(/, ([^,]*)$/, " and $1")}</small></div>
           <div className="stat"><span>Chain</span><b>{CHAIN_ID}</b><small>Robinhood Chain</small></div>
         </div>
 

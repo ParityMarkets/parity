@@ -36,7 +36,7 @@ fee   = min(fee, ${pips(P.maxFee, 0)}); a price that cannot be trusted pays at l
           <tr><td>Guard, pre and after hours</td><td>{pips(P.guardPre)}</td><td>The feed publishes but the stock trades thinly.</td></tr>
           <tr><td>Guard, overnight</td><td>{pips(P.guardOvernight)}</td><td>Thinner still.</td></tr>
           <tr><td>Guard, closed</td><td>{pips(P.guardClosedStart)} + {pips(P.guardClosedPerHour)} an hour, up to {pips(P.guardClosedMax)}</td><td>Nobody can check the price, and the risk grows with time. A normal weekend ends near {pips(P.guardClosedStart + 48 * P.guardClosedPerHour)}.</td></tr>
-          <tr><td>Guard with a 24/7 feed</td><td>{pips(P.guardWithReference)}</td><td>Closed, but NVDA and TSLA have a live weekend price.</td></tr>
+          <tr><td>Guard with a 24/7 feed</td><td>{pips(P.guardWithReference)}</td><td>Closed, but the stock has a live weekend price (GOOGL, NVDA, SNDK and TSLA today).</td></tr>
           <tr><td>Earnings</td><td>+ {pips(P.guardEarnings)}</td><td>Around a report, informed trading arrives before the feed moves.</td></tr>
           <tr><td>Launch</td><td>{pips(P.launchFeeStart, 0)} to 0 over {P.launchWindow} s</td><td>A new pool&apos;s first minute, in {P.launchSteps} steps.</td></tr>
           <tr><td>Reversal</td><td>the move taken back</td><td>A trader reversing their own swap in the same block, after someone else traded in between, pays back that trader&apos;s move.</td></tr>

@@ -39,9 +39,38 @@ Sources:
 | CRCL | `0xdF0992E440dD0be65BD8439b609d6D4366bf1CB5` | R | symbol `CRCL`, 18 decimals |
 | AAPL | `0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9` | R | symbol `AAPL`, 18 decimals |
 | QQQ | `0xD5f3879160bc7c32ebb4dC785F8a4F505888de68` | R | symbol `QQQ`, 18 decimals |
+| AMD | `0x86923f96303D656E4aa86D9d42D1e57ad2023fdC` | R | symbol `AMD`, 18 decimals |
+| AMZN | `0x12f190a9F9d7D37a250758b26824B97CE941bF54` | R | symbol `AMZN`, 18 decimals |
+| ASML | `0x47F93d52cBeC7C6D2CfC080e154002370a60dAEA` | R | symbol `ASML`, 18 decimals |
+| BABA | `0xad25Ac6C84D497db898fa1E8387bf6Af3532a1c4` | R | symbol `BABA`, 18 decimals |
+| CLSK | `0xcBB95BBF36099d34dA091dc6Fa6F49EfA257Cee3` | R | symbol `CLSK`, 18 decimals |
+| CRWV | `0x5f10A1C971B69e47e059e1dC91901B59b3fB49C3` | R | symbol `CRWV`, 18 decimals |
+| DELL | `0x941AE714EC6D8130c7B75d67160Ca08f1e7d11Dd` | R | symbol `DELL`, 18 decimals |
+| EWY | `0x7f0aBeF0C07280F82c6a08ead09dEd6BAE2C13Fc` | R | symbol `EWY`, 18 decimals |
+| GME | `0x1b0E319c6A659F002271B69dB8A7df2F911c153E` | R | symbol `GME`, 18 decimals |
+| GOOGL | `0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3` | R | symbol `GOOGL`, 18 decimals |
+| INTC | `0xc72b96e0E48ecd4DC75E1e45396e26300BC39681` | R | symbol `INTC`, 18 decimals |
+| IONQ | `0x558378E000D634A36593E338eBacdd6207640EfE` | R | symbol `IONQ`, 18 decimals |
+| META | `0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35` | R | symbol `META`, 18 decimals |
+| MSFT | `0xe93237C50D904957Cf27E7B1133b510C669c2e74` | R | symbol `MSFT`, 18 decimals |
+| MU | `0xfF080c8ce2E5feadaCa0Da81314Ae59D232d4afD` | R | symbol `MU`, 18 decimals |
+| NBIS | `0x9D9c6684F596F66a64C030B93A886D51Fd4D7931` | R | symbol `NBIS`, 18 decimals |
+| ORCL | `0xb0992820E760d836549ba69BC7598b4af75dEE03` | R | symbol `ORCL`, 18 decimals |
+| PLTR | `0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A` | R | symbol `PLTR`, 18 decimals |
+| RGTI | `0x284358abc07F9359f19f4b5b4aC91901Be2597Ba` | R | symbol `RGTI`, 18 decimals |
+| RKLB | `0x3b14C39E89D60D627b42a1A4CA45b5bb45Fc12e2` | R | symbol `RKLB`, 18 decimals |
+| SGOV | `0x92FD66527192E3e61d4DDd13322Aa222DE86F9B5` | R | symbol `SGOV`, 18 decimals |
+| SLV | `0x411eFb0E7f985935DAec3D4C3ebaEa0d0AD7D89f` | R | symbol `SLV`, 18 decimals |
+| SNDK | `0xB90A19fF0Af67f7779afF50A882A9CfF42446400` | R | symbol `SNDK`, 18 decimals |
+| SPCX | `0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa` | R | symbol `SPCX`, 18 decimals |
+| TSM | `0x58FfE4a942d3885bAa22D7520691F611EF09e7AA` | R | symbol `TSM`, 18 decimals |
+| USAR | `0xd917B029C761D264c6A312BBbcDA868658eF86a6` | R | symbol `USAR`, 18 decimals |
+| USO | `0xa30FA36Db767ad9eD3f7a60fC79526fB4d56D344` | R | symbol `USO`, 18 decimals |
 
-HIMS is a real Robinhood stock token (`0xCceE82fE024c36fA15E1005edE3E9e4787e23D09`, source R) but has **no Chainlink
-feed** on Robinhood Chain, so Parity cannot price it and does not list it.
+The 27 stock tokens after QQQ were added and checked on chain on 9 December 2026: symbol and decimals on the token,
+`description()` and a fresh `latestRoundData()` on each feed. Robinhood lists more stock tokens on the chain (205 on
+that date), but only these 35 have a Chainlink feed. A token without a feed cannot be priced, so Parity does not list
+it. Each new feed Chainlink adds can be listed through the timelock.
 
 ## Chainlink feeds (all 8 decimals, heartbeat 86,400 s, deviation 0.5%)
 
@@ -57,6 +86,35 @@ feed** on Robinhood Chain, so Parity cannot price it and does not list it.
 | CRCL / USD | `0x6652eDf64bA3731C4F2D3ce821A0Fb1f1f6b482a` | CL | `Robinhood CRCL / USD` |
 | AAPL / USD | `0x6B22A786bAa607d76728168703a39Ea9C99f2cD0` | CL | `Robinhood AAPL / USD` |
 | QQQ / USD | `0x80901d846d5D7B030F26B480776EE3b29374C2ae` | CL | `Robinhood QQQ / USD` |
+| AMD / USD | `0x943A29E7ae51A4798823ca9eEd2ed533B2A22C72` | CL | `RHAMD / USD` |
+| AMZN / USD | `0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C` | CL | `Robinhood AMZN / USD` |
+| ASML / USD | `0xB4106147E8cce40b7d46124090d373A71b70f87D` | CL | `Robinhood ASML / USD` |
+| BABA / USD | `0x62Cc8F9b5f56a33c9C8A60c8B92779f523c4E984` | CL | `Robinhood BABA / USD` |
+| CLSK / USD | `0x810c12D3a554Bc47fd39597Fe3b3AAC4941F50eF` | CL | `Robinhood CLSK / USD` |
+| CRWV / USD | `0xe1b3aABCAFAd1c94708dc1367dcfF8Aa4407487C` | CL | `Robinhood CRWV / USD` |
+| DELL / USD | `0x1C6c8cADBe02E19129c39dDB92281cE4c0bf206b` | CL | `Robinhood DELL-USD` |
+| EWY / USD | `0xEFdf54610B62A7753Ec30bDc380847c12D32e1D1` | CL | `Robinhood EWY / USD` |
+| GME / USD | `0x27C71df6A64fB476468EdF256CF72c038baB5B67` | CL | `Robinhood GME / USD` |
+| GOOGL / USD (24/5) | `0xF6f373a037c30F0e5010d854385cA89185AE638b` | CL | `Robinhood GOOGL / USD` |
+| GOOGL (24/7) | `0x53e040D2C8c9278cBc4b702328aC652068a0E063` | CL | `Robinhood GOOGL (24/7)` |
+| INTC / USD | `0x3f390C5C24628Ac7C489515402235FeAD71D1913` | CL | `RHINTC / USD` |
+| IONQ / USD | `0x22EfeC4919baf55F360E0EDee4AbEB26DE4971eb` | CL | `Robinhood IONQ / USD` |
+| META / USD | `0x7C38C00C30BEe9378381E7B6135d7283356D71b1` | CL | `Robinhood META / USD` |
+| MSFT / USD | `0x45C3C877C15E6BA2EBB19eA114Ea508d14C1Af2E` | CL | `RHMSFT / USD` |
+| MU / USD | `0x425EEFdCf05ed6526C3cE61Af99429A228a6d596` | CL | `RHMU / USD` |
+| NBIS / USD | `0xE1D87B116Ba0fe898998f1D140339D1fA1E09705` | CL | `Robinhood NBIS / USD` |
+| ORCL / USD | `0x0e6a64a2B58A6693a531E6c555f3A5d042eEA844` | CL | `Robinhood ORCL / USD` |
+| PLTR / USD | `0x820ABedFF239034956B7A9d2F0a331f9F075eB4c` | CL | `Robinhood PLTR / USD` |
+| RGTI / USD | `0x2A045cF1C49c61c166C036d2f06FA2D2d984f765` | CL | `Robinhood RGTI / USD` |
+| RKLB / USD | `0x045477BF65Aef6f4F2386ad0164579e48381CC74` | CL | `Robinhood RKLB / USD` |
+| SGOV / USD | `0xa0DF4ee0fFf975306345875E3548Fcc519577A11` | CL | `Robinhood SGOV-USD` |
+| SLV / USD | `0x209b73908e92Ae021826eD79609845451Ecba2ce` | CL | `Robinhood SLV / USD` |
+| SNDK / USD (24/5) | `0xfb133Fa4B7b385802B693a293606682Df47109A3` | CL | `RHSNDK / USD` |
+| SNDK (24/7) | `0x7FA2c251b345b8492C039a59a42b38603a05Ed9b` | CL | `Robinhood SNDK (24/7)` |
+| SPCX / USD | `0xB265810950ba6c5C0Ff821c9963014a56fD8Bffb` | CL | `Robinhood SPCX / USD` |
+| TSM / USD | `0x874cF94aa8eC88Fd9560094dD065f2fB3E41Fc2F` | CL | `Robinhood TSM / USD` |
+| USAR / USD | `0xA994d3684e8400A6c8078226925779FdeE682DD9` | CL | `Robinhood USAR-USD` |
+| USO / USD | `0x75a9c76Ef439e2C7c2E5a34Ab105EcFe3766431c` | CL | `RHUSO / USD` |
 | USDG / USD | `0x61B7e5650328764B076A108EFF5fa7282a1B9aD2` | CL | `USDG / USD`, answer 1.0004 |
 | ETH / USD | `0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9` | CL | `ETH / USD` |
 

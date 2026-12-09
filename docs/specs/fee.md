@@ -16,7 +16,7 @@ Basis points (bps, 10,000 = 100%) are used only for the voter share.
    price and never show up as a gap.
 2. **Session** from `MarketClock`: `regular`, `pre`, `after`, `overnight` or `closed` (see the clock spec in
    `docs/specs/clock.md` and `packages/sdk/src/clock.ts`), plus whether an **earnings window** is open for the stock.
-3. **Closed-market reference.** While `closed`, a stock with a Chainlink 24/7 feed (NVDA and TSLA today) is priced
+3. **Closed-market reference.** While `closed`, a stock with a Chainlink 24/7 feed (GOOGL, NVDA, SNDK and TSLA today) is priced
    from that feed if it is fresh. Otherwise the last 24/5 price stands and the guard grows with the hours closed.
 4. **Pool price** from `slot0.sqrtPriceX96`, and the **in-range liquidity** `L`.
 5. **Gap**: `|pool - reference| / reference` in the stock's own price (quote tokens per stock), whichever side of

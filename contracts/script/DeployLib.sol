@@ -63,6 +63,33 @@ library DeployLib {
         reg.list(RH.CRCL, 1, RH.FEED_CRCL, RH.HEARTBEAT, address(0), 0, RH.BAND);
         reg.list(RH.AAPL, 1, RH.FEED_AAPL, RH.HEARTBEAT, address(0), 0, RH.BAND);
         reg.list(RH.QQQ, 1, RH.FEED_QQQ, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.AMD, 1, RH.FEED_AMD, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.AMZN, 1, RH.FEED_AMZN, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.ASML, 1, RH.FEED_ASML, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.BABA, 1, RH.FEED_BABA, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.CLSK, 1, RH.FEED_CLSK, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.CRWV, 1, RH.FEED_CRWV, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.DELL, 1, RH.FEED_DELL, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.EWY, 1, RH.FEED_EWY, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.GME, 1, RH.FEED_GME, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.GOOGL, 1, RH.FEED_GOOGL, RH.HEARTBEAT, RH.FEED_GOOGL_247, RH.HEARTBEAT, RH.BAND);
+        reg.list(RH.INTC, 1, RH.FEED_INTC, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.IONQ, 1, RH.FEED_IONQ, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.META, 1, RH.FEED_META, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.MSFT, 1, RH.FEED_MSFT, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.MU, 1, RH.FEED_MU, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.NBIS, 1, RH.FEED_NBIS, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.ORCL, 1, RH.FEED_ORCL, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.PLTR, 1, RH.FEED_PLTR, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.RGTI, 1, RH.FEED_RGTI, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.RKLB, 1, RH.FEED_RKLB, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.SGOV, 1, RH.FEED_SGOV, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.SLV, 1, RH.FEED_SLV, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.SNDK, 1, RH.FEED_SNDK, RH.HEARTBEAT, RH.FEED_SNDK_247, RH.HEARTBEAT, RH.BAND);
+        reg.list(RH.SPCX, 1, RH.FEED_SPCX, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.TSM, 1, RH.FEED_TSM, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.USAR, 1, RH.FEED_USAR, RH.HEARTBEAT, address(0), 0, RH.BAND);
+        reg.list(RH.USO, 1, RH.FEED_USO, RH.HEARTBEAT, address(0), 0, RH.BAND);
     }
 
     function loadCalendar(Vm vm, MarketClock clock, string memory path) internal {

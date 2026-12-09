@@ -60,7 +60,7 @@ guard = the swap reaches past the band on the far side ? guardFor(session) : 0
 | Guard, pre and after hours | 0.10% | Thin trading, wider real spreads |
 | Guard, overnight | 0.15% | Thinner again |
 | Guard, closed | 0.10% + 0.01% per hour, up to 0.75% | Risk that grows while nobody can check the price. 0.58% after a normal weekend |
-| Guard, closed with a 24/7 feed | 0.10% | NVDA and TSLA have a live feed even while the exchange is closed |
+| Guard, closed with a 24/7 feed | 0.10% | GOOGL, NVDA, SNDK and TSLA have a live feed even while the exchange is closed |
 | Guard, earnings window | +0.50% | Informed flow arrives before the feed crosses its threshold |
 | Fault floor | 3% | Stale feed in a live session, broken sanity bound or sequencer down |
 | Ceiling | 10% | Bounds the damage of any setting or oracle error |
@@ -131,7 +131,8 @@ Solidity 0.8.26, via-IR, Cancun. No proxies, no `delegatecall`, no `selfdestruct
 Libraries: [`FeeMath`](contracts/src/libraries/FeeMath.sol) (the fee function) and
 [`OracleLib`](contracts/src/libraries/OracleLib.sol) (feed reads, freshness, sequencer check).
 
-Every address Parity depends on, from the stock tokens to the Chainlink feeds and the v4 deployment, is listed with
+Parity lists all 35 Robinhood stock tokens that have a Chainlink feed on Robinhood Chain, from AAPL and NVDA to SPY,
+QQQ and SpaceX, each paired with USDG. Every address Parity depends on, from the stock tokens to the Chainlink feeds and the v4 deployment, is listed with
 its source and how it was checked on chain in [`docs/ADDRESSES.md`](docs/ADDRESSES.md).
 
 ## Where the fees go

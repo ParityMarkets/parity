@@ -48,7 +48,7 @@ export default function FeePage() {
 
         <Part n="02" k="Every session" title="What the clock reads, and what a swap pays." sub={`A swap close to the real price pays ${pips(P.lowFee)} whatever the hour. The last column is what the hook adds, and only to a swap that takes a stale price or pushes the pool more than ${pips(P.bandPips)} away from the real one.`}>
           <SessionLedger />
-          <p className="note">On a half day the regular session ends at 13:00 and after hours at 17:00. While the market is closed, NVDA and TSLA are priced from a Chainlink 24/7 feed when it is fresh, and their guard is {pips(P.guardWithReference)}.</p>
+          <p className="note">On a half day the regular session ends at 13:00 and after hours at 17:00. While the market is closed, GOOGL, NVDA, SNDK and TSLA are priced from a Chainlink 24/7 feed when it is fresh, and their guard is {pips(P.guardWithReference)}.</p>
         </Part>
 
         <Part n="03" k="The week" title="Seven days of guard, drawn from the clock." sub="The line is the guard a swap pays for pushing the pool away from the real price, two days back and five ahead. It is flat at nothing while the market is open and climbs through a weekend." />
