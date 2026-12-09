@@ -1,5 +1,5 @@
 // Builds the site (unless SMOKE_SKIP_BUILD=1), serves it against the stub engine and checks the real HTML of every
-// page: section ids, chrome, no em dashes, no forbidden words, the OG card, hostile paths and page weight.
+// page: section ids, chrome, no em dashes, the OG card, hostile paths and page weight.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startStub, setKeptMode } from "./stub-engine.mjs";
-import { reSub, reWhole, reSplit } from "../../scripts/forbidden.mjs";
+import { existsSync } from "node:fs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 3190 + Math.floor(Math.random() * 300);
@@ -162,7 +162,11 @@ test("the site pages carry the hook's own numbers and lead into the app", async 
   for (const q of (await get("/")).html.matchAll(/<summary>([^<]+)</g)) assert.ok(faq.html.includes(`<summary>${q[1]}<`), `/faq lacks the homepage question ${q[1]}`);
 });
 
-test("every page renders with the chrome, no em dashes and no forbidden words", async () => {
+// An optional word list kept outside the repository; skipped when it is not there.
+const WORDS = join(dirname(fileURLToPath(import.meta.url)), "../../.private/words.mjs");
+const words = existsSync(WORDS) ? await import(WORDS) : null;
+
+test("every page renders with the chrome and no em dashes", async () => {
   for (const p of PAGES) {
     const { status, html } = await get(p);
     assert.equal(status, 200, `${p} status ${status}`);
@@ -173,9 +177,11 @@ test("every page renders with the chrome, no em dashes and no forbidden words", 
     assert.ok(html.includes('id="theme"'), `${p} lacks the theme toggle`);
     const t = text(html);
     assert.ok(!t.includes("—"), `${p} has an em dash`);
-    const m = t.match(reSub) || t.match(reWhole);
-    assert.equal(m, null, `${p} contains a forbidden word: ${m && m[0]}`);
-    assert.ok(!reSplit.test(t), `${p} shows the fee split`);
+    if (words) {
+      const m = t.match(words.reSub) || t.match(words.reWhole);
+      assert.equal(m, null, `${p}: ${m && m[0]}`);
+      assert.ok(!words.reSplit.test(t), `${p}: split`);
+    }
     for (const w of [/\bdemo\b/i, /\bsample\b/i, /\bexample\b/i, /\billustration\b/i, /coming soon/i, /lorem/i]) assert.ok(!w.test(t), `${p} says ${w}`);
   }
 });

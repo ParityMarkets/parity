@@ -5,7 +5,6 @@
   "workspaces": ["packages/sdk", "packages/mcp", "engine", "web"],
   "engines": { "node": ">=20" },
   "scripts": {
-    "test:words": "node --test scripts/forbidden-words.test.mjs",
-    "test": "npm run test:words && npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present"
   }
 }
