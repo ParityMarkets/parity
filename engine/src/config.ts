@@ -16,7 +16,7 @@ export interface Contracts {
   distributor: string | null;
   bribes: string | null;
   splitter: string | null;
-  burnPot: string | null;
+  lockerPot: string | null;
   vaults: string[];
 }
 
@@ -30,7 +30,7 @@ const KEYS: Record<keyof Omit<Contracts, "vaults">, string> = {
   distributor: "PARITY_DISTRIBUTOR",
   bribes: "PARITY_BRIBES",
   splitter: "PARITY_SPLITTER",
-  burnPot: "PARITY_BURN_POT",
+  lockerPot: "PARITY_LOCKER_POT",
 };
 
 export function parseEnvFile(text: string): Record<string, string> {

@@ -39,7 +39,7 @@ describe("indexer", () => {
       db,
       client: { getBlockNumber: async () => head, getBlock: (async ({ blockNumber }: { blockNumber: bigint }) => ({ timestamp: 1_800_000_000n + blockNumber })) as never },
       getLogs,
-      cfg: { contracts: { hook: HOOK, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, burnPot: null, vaults: [] }, startBlock: 100n },
+      cfg: { contracts: { hook: HOOK, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, lockerPot: null, vaults: [] }, startBlock: 100n },
       range: 40n,
       sideOf: (c0, c1) => (c0 === USDG ? { stock: c1, quote: c0, stockIs0: false } : { stock: c0, quote: c1, stockIs0: true }),
     });

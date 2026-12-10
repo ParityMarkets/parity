@@ -241,7 +241,7 @@ export function engineEnv(ctx, extra = {}) {
 }
 
 export const token = {
-  name: "token contracts: splitter and burn pot, a launch on the fork, the tax divided, a burn that lowers the supply",
+  name: "token contracts: locker pot and splitter, a launch on the fork, the fees divided between the payee and the pot",
   async run(ctx) {
     const factory = launchFactory(ctx);
     if (!factory) {
@@ -249,35 +249,36 @@ export const token = {
       ctx.log("skip: no launch factory address");
       return;
     }
+    const e = ctx.env;
+    const d = ctx.w.deployer;
     for (const n of ["bot", "payee", "dev", "buyer"]) ctx.w[n] = ctx.wallet(n);
     const { bot, payee, dev, buyer } = ctx.w;
-    const out = ctx.sh("bash", ["deploy/token.sh", bot.address, payee.address, dev.address, factory, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key, NAME: "rehearsal" });
+    const out = ctx.sh("bash", ["deploy/token.sh", bot.address, payee.address, dev.address, factory, e.PARITY_LOCK, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key, NAME: "rehearsal" });
     process.stdout.write(out.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
     const t = envFile(join(ctx.CONTRACTS, "broadcast", "rehearsal-token.env"));
     ctx.tokenEnv = t;
-    check(ctx, "pot and splitter wired", call(ctx, t.PARITY_SPLITTER, "burnPot()(address)").toLowerCase() === t.PARITY_BURN_POT.toLowerCase());
+    check(ctx, "pot and splitter wired, the pot pays the lock's lockers", call(ctx, t.PARITY_SPLITTER, "pot()(address)").toLowerCase() === t.PARITY_LOCKER_POT.toLowerCase() && call(ctx, t.PARITY_LOCKER_POT, "lock()(address)").toLowerCase() === e.PARITY_LOCK.toLowerCase());
     // the launch itself happens on the launchpad; here the dev wallet launches a stand-in on the fork
     const launched = ctx.sh("forge", ["script", "script/rehearsal/Launch.s.sol:Launch", "--rpc-url", ctx.RPC, "--private-key", dev.key, "--broadcast"], { FACTORY: factory, SPLITTER: t.PARITY_SPLITTER });
     const tok = launched.match(/TOKEN (0x[0-9a-fA-F]{40})/)[1];
-    const set = ctx.sh("bash", ["deploy/set-token.sh", bot.address, t.PARITY_BURN_POT, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key });
+    // the lock takes the token first, then the pot (which checks that it is the lock's token)
+    const setLock = ctx.sh("bash", ["deploy/set-lock-token.sh", d.address, e.PARITY_LOCK, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: d.key });
+    process.stdout.write(setLock.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    const set = ctx.sh("bash", ["deploy/set-token.sh", bot.address, t.PARITY_LOCKER_POT, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: bot.key });
     process.stdout.write(set.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
-    check(ctx, "setToken accepted the launch", call(ctx, t.PARITY_BURN_POT, "token()(address)").toLowerCase() === tok.toLowerCase());
+    check(ctx, "setToken accepted the launch", call(ctx, t.PARITY_LOCKER_POT, "token()(address)").toLowerCase() === tok.toLowerCase());
     const curve = ctx.cast("call", factory, "getLaunchedToken(address)((address,address,address,address,address,uint256,uint24,int24,uint16,bool,uint8,uint256,uint256,uint256,bool))", tok, "--rpc-url", ctx.RPC).replace(/[()]/g, "").split(",")[1].trim();
     ctx.rpc("evm_increaseTime", ["0x3c"]);
     ctx.rpc("anvil_mine", ["0x1"]);
     for (let i = 0; i < 5; i++) ctx.cast("send", curve, "buy(uint256,uint256,address)", "200000000000000000", "0", buyer.address, "--value", "0.2ether", "--private-key", buyer.key, "--rpc-url", ctx.RPC);
-    ctx.rpc("evm_increaseTime", ["0x744"]); // 31 minutes
-    ctx.rpc("anvil_mine", ["0x1"]);
-    const supplyBefore = BigInt(call(ctx, tok, "totalSupply()(uint256)"));
     const payeeBefore = BigInt(ctx.cast("balance", payee.address, "--rpc-url", ctx.RPC));
-    const r1 = ctx.sh("npx", ["tsx", "scripts/keeper-once.ts", "burn"], engineEnv(ctx, { PARITY_BOT_KEY: bot.key, PARITY_BURN_POT: t.PARITY_BURN_POT, PARITY_SPLITTER: t.PARITY_SPLITTER }), join(ctx.ROOT, "engine"));
+    const r1 = ctx.sh("npx", ["tsx", "scripts/keeper-once.ts", "pot"], engineEnv(ctx, { PARITY_BOT_KEY: bot.key, PARITY_LOCKER_POT: t.PARITY_LOCKER_POT, PARITY_SPLITTER: t.PARITY_SPLITTER }), join(ctx.ROOT, "engine"));
     ctx.log(`      keeper: ${r1.trim()}`);
     const toPayee = BigInt(ctx.cast("balance", payee.address, "--rpc-url", ctx.RPC)) - payeeBefore;
     const totalDivided = BigInt(call(ctx, t.PARITY_SPLITTER, "totalDivided()(uint256)"));
-    check(ctx, "keeper swept the tax and the payee got its share", toPayee > 0n && toPayee === (totalDivided * 7000n) / 10000n, `${toPayee} of ${totalDivided} wei`);
-    const supplyAfter = BigInt(call(ctx, tok, "totalSupply()(uint256)"));
-    const burned = BigInt(call(ctx, t.PARITY_BURN_POT, "totalBurned()(uint256)"));
-    check(ctx, "keeper burned through the pot and the total supply fell by exactly that", burned > 0n && supplyBefore - supplyAfter === burned, `${burned} burned`);
+    check(ctx, "keeper swept the fees and the payee got its share", toPayee > 0n && toPayee === (totalDivided * 9000n) / 10000n, `${toPayee} of ${totalDivided} wei`);
+    const inPot = BigInt(call(ctx, t.PARITY_LOCKER_POT, "potBalance()(uint256)"));
+    check(ctx, "the rest is in the locker pot", inPot === totalDivided - toPayee, `${inPot} wei`);
   },
 };
 
@@ -288,7 +289,7 @@ export const votes = {
     const d = ctx.w.deployer;
     const { alice, bob, carol } = ctx.w;
     // the token the lock takes: the launched stand-in when the token stage ran, else a fixed-supply stand-in
-    let tok = ctx.tokenEnv ? call(ctx, ctx.tokenEnv.PARITY_BURN_POT, "token()(address)") : null;
+    let tok = ctx.tokenEnv ? call(ctx, ctx.tokenEnv.PARITY_LOCKER_POT, "token()(address)") : null;
     if (tok) {
       const buyer = ctx.w.buyer;
       const held = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", buyer.address));
@@ -298,8 +299,11 @@ export const votes = {
       tok = out.match(/Deployed to: (0x[0-9a-fA-F]{40})/)[1];
       send(ctx, alice, tok, "transfer(address,uint256)", bob.address, "300000000000000000000000");
     }
-    const set = ctx.sh("bash", ["deploy/set-lock-token.sh", d.address, e.PARITY_LOCK, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: d.key });
-    process.stdout.write(set.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    // the token stage already set it in the lock
+    if (!ctx.tokenEnv) {
+      const set = ctx.sh("bash", ["deploy/set-lock-token.sh", d.address, e.PARITY_LOCK, tok, "--broadcast"], { RPC_URL: ctx.RPC, REHEARSAL_KEY: d.key });
+      process.stdout.write(set.split("\n").map((l) => `      ${l}`).join("\n") + "\n");
+    }
     check(ctx, "lock takes the Parity token", call(ctx, e.PARITY_LOCK, "token()(address)").toLowerCase() === tok.toLowerCase());
     const aAmt = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", alice.address)) / 2n;
     const bAmt = BigInt(call(ctx, tok, "balanceOf(address)(uint256)", bob.address)) / 2n;
@@ -339,6 +343,33 @@ export const votes = {
     check(ctx, "alice claimed her share of the voter fees", gotFees === share, `${gotFees} raw NVDA`);
     check(ctx, "alice claimed her share of the bribe", gotBribe > 0n && gotBribe < 100_000_000n, `${sdk.formatFixed(gotBribe, 6)} USDG of 100`);
     ctx.epochVoted = epoch;
+  },
+};
+
+export const pot = {
+  name: "the locker pot: a week with locks ends, the keeper releases it, a locker claims her share",
+  async run(ctx) {
+    const t = ctx.tokenEnv;
+    if (!t || ctx.epochVoted === undefined) {
+      ctx.results.push({ name: "pot stage skipped: needs the token and votes stages", ok: true });
+      return;
+    }
+    const { alice, bot } = ctx.w;
+    // alice locked during the voted epoch, so the first week that counts her is the one after it: let it end
+    const paid = ctx.epochVoted + 1n;
+    const toEnd = Number((paid + 1n) * 604800n) - Number(ctx.cast("block", "latest", "--field", "timestamp", "--rpc-url", ctx.RPC)) + 5;
+    if (toEnd > 0) {
+      ctx.rpc("evm_increaseTime", ["0x" + toEnd.toString(16)]);
+      ctx.rpc("anvil_mine", ["0x1"]);
+    }
+    const r = ctx.sh("npx", ["tsx", "scripts/keeper-once.ts", "pot"], engineEnv(ctx, { PARITY_BOT_KEY: bot.key, PARITY_LOCKER_POT: t.PARITY_LOCKER_POT, PARITY_SPLITTER: t.PARITY_SPLITTER }), join(ctx.ROOT, "engine"));
+    ctx.log(`      keeper: ${r.trim()}`);
+    const released = BigInt(call(ctx, t.PARITY_LOCKER_POT, "releases(uint256)(uint256,uint256,uint256,uint256,uint256)", paid.toString()).split("\n")[0].split(" ")[0]);
+    check(ctx, "the keeper released the ended week, scaled by the locked share", released > 0n && BigInt(call(ctx, t.PARITY_LOCKER_POT, "nextEpoch()(uint256)")) > paid, `${released} wei for epoch ${paid}`);
+    const owed = BigInt(call(ctx, t.PARITY_LOCKER_POT, "claimableAll(address)(uint256,uint256)", alice.address).split("\n")[0].split(" ")[0]);
+    send(ctx, alice, t.PARITY_LOCKER_POT, "claim(uint256,uint256)", call(ctx, t.PARITY_LOCKER_POT, "firstEpoch()(uint256)").split(" ")[0], call(ctx, t.PARITY_LOCKER_POT, "nextEpoch()(uint256)").split(" ")[0]);
+    const claimed = BigInt(call(ctx, t.PARITY_LOCKER_POT, "totalClaimedEth()(uint256)").split(" ")[0]);
+    check(ctx, "alice claimed her share of the week", owed > 0n && claimed === owed && owed <= released, `${owed} of ${released} wei`);
   },
 };
 
@@ -541,7 +572,7 @@ export const services = {
     const SITE = 3977;
     const dbPath = join(ctx.OUT_DIR, `engine-${Date.now()}.sqlite`);
     const t = ctx.tokenEnv || {};
-    startProc(ctx, "npx", ["tsx", "src/main.ts"], engineEnv(ctx, { PORT: String(ENG), PARITY_HOST: "127.0.0.1", PARITY_DB_PATH: dbPath, PARITY_ADDRESSES_FILE: join(ctx.CONTRACTS, "broadcast", "rehearsal.env"), PARITY_SPLITTER: t.PARITY_SPLITTER || "", PARITY_BURN_POT: t.PARITY_BURN_POT || "", PARITY_LOOKALIKE_SCAN: "0", PARITY_POLL_MS: "1500" }), join(ctx.ROOT, "engine"));
+    startProc(ctx, "npx", ["tsx", "src/main.ts"], engineEnv(ctx, { PORT: String(ENG), PARITY_HOST: "127.0.0.1", PARITY_DB_PATH: dbPath, PARITY_ADDRESSES_FILE: join(ctx.CONTRACTS, "broadcast", "rehearsal.env"), PARITY_SPLITTER: t.PARITY_SPLITTER || "", PARITY_LOCKER_POT: t.PARITY_LOCKER_POT || "", PARITY_LOOKALIKE_SCAN: "0", PARITY_POLL_MS: "1500" }), join(ctx.ROOT, "engine"));
     const st = await waitJson(`http://127.0.0.1:${ENG}/api/state`, (s) => s.pools?.length === 2 && s.pools.every((p) => p.gapPips !== null) && s.recentSwaps?.length > 0);
     const nv = st.pools.find((p) => p.stock === "NVDA");
     check(ctx, "engine: both pools, real and pool price, gap and fees", nv && nv.refPrice && nv.poolPrice && nv.feeBuy, `NVDA real ${nv.refPrice}, pool ${nv.poolPrice}, gap ${nv.gapPips} pips, buy fee ${nv.feeBuy?.total}`);
@@ -665,7 +696,7 @@ export function stopServices(ctx) {
   }
 }
 
-const ALL = [core, pools, routing, liquidity, vaults, token, votes, states, services];
+const ALL = [core, pools, routing, liquidity, vaults, token, votes, states, services, pot];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
@@ -673,7 +704,7 @@ export function stages(which) {
   if (which === "liquidity") return [core, pools, liquidity];
   if (which === "vaults") return [core, pools, vaults];
   if (which === "token") return [core, token];
-  if (which === "votes") return [core, pools, token, votes];
+  if (which === "votes") return [core, pools, token, votes, pot];
   if (which === "states") return [core, pools, vaults, states];
   if (which === "services") return [core, pools, liquidity, vaults, states, services];
   if (which === "ui") return [core, pools, services];

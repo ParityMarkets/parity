@@ -99,7 +99,7 @@ export class Indexer {
 
   ourContracts(): `0x${string}`[] {
     const c = this.d.cfg.contracts;
-    return [c.hook, c.registry, c.clock, c.timelock, c.lock, c.voter, c.distributor, c.bribes, c.splitter, c.burnPot, ...c.vaults].filter((x): x is string => !!x) as `0x${string}`[];
+    return [c.hook, c.registry, c.clock, c.timelock, c.lock, c.voter, c.distributor, c.bribes, c.splitter, c.lockerPot, ...c.vaults].filter((x): x is string => !!x) as `0x${string}`[];
   }
 
   private topic(name: "Initialize" | "Swap" | "ModifyLiquidity"): `0x${string}` {
