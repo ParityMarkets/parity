@@ -2,22 +2,28 @@
 pragma solidity ^0.8.26;
 
 import {ForkBase} from "./ForkBase.sol";
-import {ParityBurnPot} from "../../src/token/ParityBurnPot.sol";
+import {ParityLockerPot} from "../../src/token/ParityLockerPot.sol";
 import {ParitySplitter} from "../../src/token/ParitySplitter.sol";
-import {ILaunchFactory, ILaunchFeeEscrow, IBurnable} from "../../src/token/ILaunch.sol";
+import {ParityLock} from "../../src/vote/ParityLock.sol";
+import {ILaunchFactory, ILaunchFeeEscrow, IParityToken} from "../../src/token/ILaunch.sol";
 
 interface ICurveBuy {
     function buy(uint256, uint256, address) external payable returns (uint256);
 }
 
-/// @notice The splitter and the burn pot against the real launch factory on a copy of Robinhood Chain: a token
-///         launched the way the Parity token will be (from the dev wallet, tax to the splitter), real trades paying
-///         the 3% tax, the sweep dividing it, and a burn that lowers the real total supply.
+interface IApprove {
+    function approve(address, uint256) external returns (bool);
+}
+
+/// @notice The splitter and the locker pot against the real launch factory on a copy of Robinhood Chain: a token
+///         launched the way the Parity token will be (from the dev wallet, fee to the splitter), real trades paying
+///         the 3% fee, the sweep dividing it, and the pot paying a locker after an epoch ends.
 ///         The factory's address is not kept in this repository: set LAUNCH_FACTORY (the rehearsal reads it from the
 ///         owner's private notes). Without it these tests skip.
 contract TokenForkTest is ForkBase {
     ILaunchFactory factory;
-    ParityBurnPot pot;
+    ParityLock lock;
+    ParityLockerPot pot;
     ParitySplitter splitter;
     address bot = makeAddr("bot");
     address dev = makeAddr("dev");
@@ -32,51 +38,52 @@ contract TokenForkTest is ForkBase {
         }
         if (!_fork()) return false;
         factory = ILaunchFactory(f);
-        uint64 n = vm.getNonce(bot);
         vm.startPrank(bot);
-        pot = new ParityBurnPot(bot, factory, vm.computeCreateAddress(bot, n + 1), dev);
-        splitter = new ParitySplitter(owner, payable(address(pot)), ILaunchFeeEscrow(factory.feeEscrow()), 7000, 3000);
+        lock = new ParityLock(bot);
+        uint64 n = vm.getNonce(bot);
+        pot = new ParityLockerPot(bot, factory, vm.computeCreateAddress(bot, n + 1), dev, lock, 1000, 2000);
+        splitter = new ParitySplitter(owner, payable(address(pot)), ILaunchFeeEscrow(factory.feeEscrow()), 9000, 1000);
         vm.stopPrank();
         vm.deal(buyer, 50 ether);
         return true;
     }
 
-    function _launch(address from, address recipient, uint16 tax) internal returns (address t) {
+    function _launch(address from, address recipient, uint16 fee) internal returns (address t) {
         ILaunchFactory.TokenParams memory p;
         p.name = "Rehearsal";
         p.symbol = "RHRSL";
         p.logo = "";
         p.description = "fork test";
         p.creatorFeeRecipient = recipient;
-        p.creatorTaxBps = tax;
-        p.salt = keccak256(abi.encode(from, recipient, tax, block.timestamp));
-        uint256 fee = factory.launchFee();
-        vm.deal(from, fee + 1 ether);
+        p.creatorTaxBps = fee;
+        p.salt = keccak256(abi.encode(from, recipient, fee, block.timestamp));
+        uint256 launchFee = factory.launchFee();
+        vm.deal(from, launchFee + 1 ether);
         address[] memory ex = new address[](1);
         ex[0] = from;
         vm.prank(from);
-        (t,) = factory.launchToken{value: fee}(p, 0, address(0), ex);
+        (t,) = factory.launchToken{value: launchFee}(p, 0, address(0), ex);
     }
 
     function test_setTokenOnARealLaunch() public {
         if (!_setUp()) return;
         address wrong = _launch(makeAddr("someone else"), address(splitter), 300);
         vm.prank(bot);
-        vm.expectRevert(abi.encodeWithSelector(ParityBurnPot.WrongDeployer.selector, makeAddr("someone else")));
-        pot.setToken(wrong);
-        address t = _launch(dev, address(splitter), 300);
+        lock.setToken(wrong);
         vm.prank(bot);
-        pot.setToken(t);
-        assertEq(address(pot.token()), t);
+        vm.expectRevert(abi.encodeWithSelector(ParityLockerPot.WrongDeployer.selector, makeAddr("someone else")));
+        pot.setToken(wrong);
     }
 
-    function test_realTaxSplitsAndTheSupplyFalls() public {
+    function test_realFeesSplitAndLockersArePaid() public {
         if (!_setUp()) return;
         address t = _launch(dev, address(splitter), 300);
-        vm.prank(bot);
+        vm.startPrank(bot);
+        lock.setToken(t);
         pot.setToken(t);
+        vm.stopPrank();
         ICurveBuy curve = ICurveBuy(factory.getLaunchedToken(t).curve);
-        vm.warp(block.timestamp + 60); // past the launch-second tax
+        vm.warp(block.timestamp + 60); // past the launch-second fee
         for (uint256 i; i < 6; i++) {
             vm.prank(buyer);
             curve.buy{value: 0.2 ether}(0.2 ether, 0, buyer);
@@ -87,12 +94,23 @@ contract TokenForkTest is ForkBase {
         uint256 toPot = address(pot).balance;
         assertGt(toOwner, 0);
         assertGt(toPot, 0);
-        assertApproxEqAbs(toOwner * 3000, toPot * 7000, 7000 * 3);
-        vm.warp(block.timestamp + 31 minutes);
-        uint256 supply = IBurnable(t).totalSupply();
-        (uint256 spent, uint256 burned) = pot.burn(0);
-        assertGt(spent, 0);
-        assertGt(burned, 0);
-        assertEq(supply - IBurnable(t).totalSupply(), burned, "total supply fell by exactly the burn");
+        assertApproxEqAbs(toOwner * 1000, toPot * 9000, 9000 * 3);
+        // the buyer locks; the epoch after the lock starts is paid out once it ends
+        uint256 held = IParityToken(t).balanceOf(buyer);
+        vm.startPrank(buyer);
+        IApprove(t).approve(address(lock), held);
+        lock.createLock(held, 52);
+        vm.stopPrank();
+        vm.warp((block.timestamp / 1 weeks + 2) * 1 weeks);
+        pot.release();
+        uint256 owed = pot.owedEth();
+        assertGt(owed, 0);
+        assertLe(owed, toPot / 10);
+        uint256 b = buyer.balance;
+        vm.prank(buyer);
+        (uint256 eth,) = pot.claim(pot.firstEpoch(), pot.nextEpoch());
+        assertEq(buyer.balance - b, eth);
+        assertGt(eth, 0);
+        assertLe(eth, owed);
     }
 }

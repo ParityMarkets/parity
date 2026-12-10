@@ -10,7 +10,7 @@ ZERO=0x0000000000000000000000000000000000000001
 for c in src/ParityHook.sol:ParityHook src/AssetRegistry.sol:AssetRegistry src/MarketClock.sol:MarketClock \
   src/governance/ParityTimelock.sol:ParityTimelock src/ParityVault.sol:ParityVault src/vote/ParityLock.sol:ParityLock \
   src/vote/ParityVoter.sol:ParityVoter src/vote/FeeDistributor.sol:FeeDistributor src/vote/Bribes.sol:Bribes \
-  src/token/ParitySplitter.sol:ParitySplitter src/token/ParityBurnPot.sol:ParityBurnPot; do
+  src/token/ParitySplitter.sol:ParitySplitter src/token/ParityLockerPot.sol:ParityLockerPot; do
   name=${c##*:}
   forge verify-contract "$ZERO" "$c" --show-standard-json-input > "verify/$name.json"
   echo "verify/$name.json $(wc -c < "verify/$name.json" | tr -d ' ') bytes"
