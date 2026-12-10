@@ -208,6 +208,10 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color
 .quote>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .quote span{color:var(--muted)}
 .quote b{font-weight:500;font-size:13.5px;text-align:right}
+.pot-claim{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.pot-claim span{display:block;color:var(--muted);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px}
+.pot-claim b{font-family:var(--mono);font-weight:400;font-size:18px;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
+.risk-line{font-size:var(--t-small);color:var(--muted);margin-top:12px;line-height:1.5}
 .quote .btn{flex:none}
 .bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}
 .bar i{display:block;height:100%;transition:width .7s var(--ease)}

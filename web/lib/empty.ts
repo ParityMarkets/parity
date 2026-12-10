@@ -3,7 +3,7 @@
 import type { Contracts, EngineState } from "./types";
 
 export const EMPTY_CONTRACTS: Contracts = {
-  hook: null, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, burnPot: null,
+  hook: null, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, lockerPot: null,
 };
 
 export const EMPTY_STATE: EngineState = {

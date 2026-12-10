@@ -7,6 +7,7 @@ import { useLive } from "../Live";
 import { useWallet, ConnectButton } from "../Wallet";
 import { Empty, Loading, SecHead } from "../PageHead";
 import { LockPreview } from "../home/LockPreview";
+import { PotPanel } from "./PotPanel";
 import { publicClient } from "@/lib/chain";
 import { dateShort, duration, price } from "@/lib/format";
 import { EXPLORER_TX, sendAll, txError } from "@/lib/tx";
@@ -60,9 +61,9 @@ export function VoteApp() {
       </div>
     </>
   );
-  if (!c.lock || !c.voter || !c.distributor || !c.bribes) return <><Empty label="Not deployed" title="Voting is not deployed yet">The lock, vote, fee and bribe contracts are not live on Robinhood Chain yet. Once they are, this page lets you lock the Parity token, vote on pools and claim what your votes earned.</Empty>{explain}</>;
+  if (!c.lock || !c.voter || !c.distributor || !c.bribes) return <><Empty label="Not deployed" title="Voting is not deployed yet">The lock, vote, fee and bribe contracts are not live on Robinhood Chain yet. Once they are, this page lets you lock the Parity token, vote on pools and claim what your votes earned.</Empty><PotPanel />{explain}</>;
   if (!ep) return <Loading>Reading the current epoch from the engine</Loading>;
-  if (!ep.token) return <><Empty label="Not open" title="Locking opens after the token launch">The Parity token has not been set in the lock yet. Voting needs a lock, so it opens once it is.</Empty>{explain}</>;
+  if (!ep.token) return <><Empty label="Not open" title="Locking opens after the token launch">The Parity token has not been set in the lock yet. Voting needs a lock, so it opens once it is.</Empty><PotPanel />{explain}</>;
 
   const a = acct?.addr === w.address ? acct.v : null;
   const sym = ep.token.symbol;
@@ -137,7 +138,7 @@ export function VoteApp() {
         <div className="box">
           <div className="box-k mono"><span>Lock</span><span>{sym}</span></div>
           <h3>{a?.lock ? "Add to your lock" : "Lock"}</h3>
-          <p>Lock {sym} for 1 to 52 weeks. Weight per token is the time left over 52 weeks.</p>
+          <p>Lock {sym} for 1 to 52 weeks and earn a share of the fees every week. The longer you lock, the bigger your share.</p>
           {!a?.lock ? (
             <div className="field" style={{ marginTop: 14 }}>
               <div className="label"><span>Length</span><span>{weeks} {weeks === 1 ? "week" : "weeks"}{end ? `, until ${dateShort(end)}` : ""}</span></div>
@@ -152,6 +153,7 @@ export function VoteApp() {
           {w.address ? <button className="btn btn-a btn-block" disabled={!amount || !!step} onClick={lockNow}>{a?.lock ? "Add to lock" : "Lock"}</button> : <ConnectButton block />}
           {a?.lock && now && a.lock.end <= now ? <button className="btn btn-g btn-block" style={{ marginTop: 8 }} onClick={() => run([tx(c.lock!, ParityLockAbi, "withdraw", [], "Withdraw your ended lock")], "Withdrawn.")}>Withdraw ended lock</button> : null}
           {a?.lock && now && a.lock.end > now ? <button className="btn btn-g btn-block" style={{ marginTop: 8 }} onClick={() => run([tx(c.lock!, ParityLockAbi, "extend", [52n], "Extend your lock to 52 weeks")], "Extended.")}>Extend to 52 weeks</button> : null}
+          <p className="risk-line">Locked tokens cannot be sold until the lock ends. Rewards follow real activity and can be zero. You lock at your own risk.</p>
         </div>
 
         <div className="box">
@@ -168,6 +170,8 @@ export function VoteApp() {
           )}
         </div>
       </div>
+
+      <PotPanel symbol={sym} />
 
       <div className="section">
         <SecHead title="Vote this epoch" note={now ? `Ends in ${duration(ep.end - now)}` : undefined} />

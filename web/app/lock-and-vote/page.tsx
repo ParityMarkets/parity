@@ -9,7 +9,7 @@ import { FeeSplit, WeightCurve } from "@/components/site/Vote";
 import { pageMeta } from "@/lib/site";
 
 const voters = P.voterShareBps / 100;
-const DESCRIPTION = `Lock the Parity token for 1 to 52 weeks, vote on pools each weekly epoch from Thursday to Thursday, and collect ${voters}% of the swap fees of the pools you backed, plus bribes. How weight, epochs, claims and the burn work.`;
+const DESCRIPTION = `Lock the Parity token for 1 to 52 weeks, vote on pools each weekly epoch from Thursday to Thursday, and collect ${voters}% of the swap fees of the pools you backed, plus bribes and a weekly share of the locker pot. How weight, epochs, claims and the pot work.`;
 export const metadata: Metadata = pageMeta("/lock-and-vote", "Lock and vote", DESCRIPTION);
 
 export default function LockAndVotePage() {
@@ -83,16 +83,21 @@ export default function LockAndVotePage() {
           </Facts>
         </Part>
 
-        <Part n="06" k="Buyback and burn" title="A burn means the supply drops." sub="The Parity token has a fixed supply and nothing in Parity can create more of it. One contract exists to make it smaller.">
+        <Part n="06" k="The locker pot" title="Lock longer, earn a bigger share every week." sub="Lock your tokens for 1 to 52 weeks and earn a share of the fees every week. The longer you lock, the bigger your share. The pot is filled with a fixed part of the Parity token's trading fees, and nothing is minted to pay it.">
           <Facts>
-            <Fact name="One job" fig="buy, then burn">The burn contract holds a fixed part of the token&apos;s trading tax. That money can do exactly one thing: buy the Parity token and burn it.</Fact>
-            <Fact name="A real burn" fig="supply falls">It calls the token&apos;s own burn, so the total supply falls by what was burned. Every burn checks that it did. Nothing is sent to a dead address.</Fact>
-            <Fact name="Small and steady" fig="1% of depth">One burn spends at most 1% of the market&apos;s depth, and there is at most one every 30 minutes, so a burn cannot be used to move the price.</Fact>
-            <Fact name="Open to anyone" fig="public">Anyone may call it. A keeper does so on a schedule, and its last run is on the status page.</Fact>
+            <Fact name="Paid weekly" fig="Thursday 00:00 UTC">When a week ends, the pot releases a part of what it holds to everyone who was locked through that week. Anyone can trigger it, and a keeper does.</Fact>
+            <Fact name="Scaled by the lockers" fig="at most a tenth">A week releases up to a tenth of the pot. The full tenth needs a fifth of the supply locked, and with fewer tokens locked it releases less, so one early locker never takes the whole pot and the rest waits for later lockers.</Fact>
+            <Fact name="Your share" fig="tokens x time left">Each week is shared by lock weight at its start, which is the tokens locked times the time left on the lock. More tokens, or a longer lock, earn a bigger share.</Fact>
+            <Fact name="Counted at the start" fig="no late entries">A lock or a top-up made during a week counts from the next week. Nothing done after a week starts can change what that week pays.</Fact>
           </Facts>
+          <div className="steps">
+            <div><span className="mono">Claim</span><h3>Whenever you like</h3><p>Your share of every week you were locked stays yours. Claim several weeks in one go. It never expires.</p></div>
+            <div><span className="mono">Paid in</span><h3>ETH</h3><p>The pot pays out the ETH it receives. Parity tokens that reach it are shared out the same way.</p></div>
+            <div><span className="mono">Your risk</span><h3>Locked means locked</h3><p>Locked tokens cannot be sold until the lock ends. Rewards follow real activity and can be zero. You lock at your own risk.</p></div>
+          </div>
           <div className="sp-gap" />
           <Act title="Ready to lock?" actions={<><Link className="btn btn-ink" href="/vote">Open lock and vote <Arrow /></Link><Link className="btn btn-g" href="/status">Status</Link></>}>
-            The app shows your lock, this epoch&apos;s votes per pool, what you can claim, and the bribes posted for each pool.
+            The app shows your lock, the locker pot, this epoch&apos;s votes per pool, what you can claim, and the bribes posted for each pool.
           </Act>
         </Part>
       </Col>

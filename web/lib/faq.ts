@@ -80,7 +80,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       { q: "When does an epoch start and end?", a: "An epoch is one week, from Thursday 00:00 UTC to the next. Votes count for the epoch they are cast in and do not carry over. Voting again in the same epoch replaces the earlier vote." },
       { q: "What is a bribe?", a: "A reward anyone can post for a pool, in any token, for the current epoch or up to four epochs ahead. After the epoch ends the pool's voters claim it in proportion to their votes. If nobody voted for the pool, the poster can take it back." },
       { q: "Are rewards paid in newly created tokens?", a: "No. The Parity token has a fixed supply and nothing in Parity creates more of it. Everything voters earn is paid from real swap fees and bribes." },
-      { q: "What does a burn do?", a: "The burn contract buys the Parity token and calls the token's own burn, so the total supply drops by the amount burned. Each burn checks that it did. Nothing is parked at a dead address.", more: { href: "/lock-and-vote", label: "Lock and vote" } },
+      { q: "What is the locker pot?", a: "A contract filled with a fixed part of the Parity token's trading fees. Every week it pays a part of what it holds to the people who lock the token, shared by tokens locked times time left, so a longer lock earns a bigger share. It pays out less while few tokens are locked and keeps the rest for later lockers. Rewards follow real activity and can be zero, and locked tokens cannot be sold until the lock ends.", more: { href: "/lock-and-vote", label: "Lock and vote" } },
     ],
   },
   {
