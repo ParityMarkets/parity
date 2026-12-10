@@ -98,6 +98,8 @@ flowchart LR
     HOOK --> CL[Chainlink feeds]
     HOOK -- voter share --> FD[FeeDistributor]
     LOCK[ParityLock] --> VOTER[ParityVoter]
+    SPLIT[ParitySplitter] -- token fees --> POT[ParityLockerPot]
+    POT -- weekly, by lock weight --> LOCK
     VOTER --> FD
     VOTER --> BR[Bribes]
     VAULT[ParityVault] --> PM
@@ -126,7 +128,7 @@ Solidity 0.8.26, via-IR, Cancun. No proxies, no `delegatecall`, no `selfdestruct
 | [`ParityVoter`](contracts/src/vote/ParityVoter.sol) | Weekly votes that decide which pools' fees a holder earns |
 | [`FeeDistributor`](contracts/src/vote/FeeDistributor.sol) | Pays each pool's voter fees to that pool's voters, per epoch |
 | [`Bribes`](contracts/src/vote/Bribes.sol) | Anyone can add a reward for a pool's voters, refunded if nobody votes |
-| [`ParitySplitter`](contracts/src/token/ParitySplitter.sol), [`ParityBurnPot`](contracts/src/token/ParityBurnPot.sol) | Token launch: routes token fees, buys back and burns |
+| [`ParitySplitter`](contracts/src/token/ParitySplitter.sol), [`ParityLockerPot`](contracts/src/token/ParityLockerPot.sol) | The token's trading fees: the splitter routes them, the locker pot pays lockers every week by lock weight, scaled by how much of the supply is locked |
 
 Libraries: [`FeeMath`](contracts/src/libraries/FeeMath.sol) (the fee function) and
 [`OracleLib`](contracts/src/libraries/OracleLib.sol) (feed reads, freshness, sequencer check).
