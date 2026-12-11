@@ -5,6 +5,8 @@ import { z } from "zod";
 import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, ROUTER_FEE_BIPS, computeFee, formatFixed, readClock, routeMinOut, type BestRoute, type PracticeMarket } from "parity-sdk";
 
 export interface ServerOptions {
+  /** register the best_route and prepare_route tools (off by default) */
+  router?: boolean;
   engineUrl?: string; // the engine's API root, e.g. https://<engine host>/api
   parity?: Parity;
   fetch?: typeof fetch;
@@ -163,6 +165,8 @@ export function createServer(o: ServerOptions = {}): McpServer {
     amount: z.string().regex(/^\d+(\.\d+)?$/).describe("what you sell, as a decimal string: USDG or ETH for a buy, the stock for a sell"),
   };
 
+  // the router tools are held back until the router routes through the aggregators too (PARITY_ROUTER=1 turns them on)
+  if (o.router ?? process.env.PARITY_ROUTER === "1") {
   server.registerTool(
     "best_route",
     {
@@ -203,6 +207,8 @@ export function createServer(o: ServerOptions = {}): McpServer {
       }
     },
   );
+
+  }
 
   server.registerTool(
     "price_gap_board",

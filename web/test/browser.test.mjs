@@ -16,7 +16,7 @@ const skip = !hasChrome();
 let stub, site, chrome;
 
 const POOL = "/pools/0x" + "ab".repeat(32);
-export const PAGES = ["/", "/app", "/route", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/api", "/legal/terms", "/nope"];
+export const PAGES = ["/", "/app", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/api", "/legal/terms", "/nope"];
 // each homepage section told in full on a page of its own
 const SITE_PAGES = ["/problem", "/fee", "/tokens", "/lock-and-vote", "/liquidity", "/builders", "/faq"];
 const PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -140,9 +140,9 @@ for (const phone of [true, false]) {
 
 // the price board and the router on the narrowest phone the site is built for, and on a desktop
 for (const width of [375, 1280]) {
-  test(`${width}px: the price board and the router fit, both themes`, { skip }, async () => {
+  test(`${width}px: the price board fits, both themes`, { skip }, async () => {
     const phone = width < 600;
-    for (const path of ["/board", "/route"]) {
+    for (const path of ["/board"]) {
       for (const dark of [false, true]) {
         const r = await visit(path, { phone, dark, width, probe: `new Promise((r)=>setTimeout(r,1200)).then(()=>({rows:document.querySelectorAll('.gb-row').length,marks:document.querySelectorAll('.gs i').length,open:!!document.querySelector('.gb-row[open] .gb-pools'),ticket:!!document.querySelector('.route .ticket'),wide:[...document.querySelectorAll('main *')].filter((e)=>e instanceof HTMLElement&&e.getBoundingClientRect().right>innerWidth+1&&!e.closest('pre,.tbl-wrap')).map((e)=>e.className||e.tagName)}))` });
         const where = `${path} ${width}px ${dark ? "dark" : "light"}`;

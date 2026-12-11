@@ -17,7 +17,6 @@ site pages, with the open one marked; on the app's pages it lists the app's sect
 | `/builders` | For builders | The builders panel, SDK, MCP server, API and rate tape with the docs' own code; leads into `/docs` | static, engine |
 | `/faq` | Questions | Every question, sorted by topic (`web/lib/faq.ts`); the homepage shows eight of them | static |
 | `/app` | Swap | Pair picker, amount, live quote: real price, pool price, gap, every fee part, minimum received; approve (Permit2) and swap | engine + chain + wallet |
-| `/route` | Route | Buy or sell a stock token against USDG or ETH: the real price, every pool the router can reach with its effective price against it, the pick (or a split), the 0.10% router fee, the minimum received; approve (Permit2) and swap in one transaction. Opens on a stock from `?stock=NVDA` | engine (pool list) + chain + wallet |
 | `/board` | Price board | Every listed stock's real price and how far above or below it each pool on Robinhood Chain trades now, widest gaps first, on a line through the real price, with the time of the reading; refreshes every 30 s; each row links into `/route` | engine (`/api/board`) |
 | `/pools` | Pools | Every Parity pool: real price, pool price, gap, buy and sell fee now, liquidity, 24 h volume and fees, kept for LPs | engine |
 | `/pools/[id]` | Pool | One pool: prices, gap, fee for each direction, kept for LPs (all time, stale-price swaps, the largest one, share of LP fees, the last closure), recent swaps with the fee each paid, add and remove liquidity, vault | engine + chain + wallet |

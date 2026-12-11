@@ -79,7 +79,6 @@ export function pageMeta(path: string, title: string, description: string) {
 /** The app's sections, shown in the header on the app's own pages. */
 export const APP_SECTIONS: NavItem[] = [
   { href: "/app", label: "Swap" },
-  { href: "/route", label: "Route" },
   { href: "/board", label: "Board" },
   { href: "/pools", label: "Pools" },
   { href: "/vote", label: "Vote" },
@@ -91,7 +90,7 @@ export const APP_SECTIONS: NavItem[] = [
 
 export const FOOTER = [
   { title: "Parity", links: [{ href: "/problem", label: "The problem" }, { href: "/fee", label: "The fee" }, { href: "/tokens", label: "Real tokens" }, { href: "/lock-and-vote", label: "How voting works" }, { href: "/liquidity", label: "How LPs are protected" }, { href: "/faq", label: "FAQ" }] },
-  { title: "Product", links: [{ href: "/app", label: "Swap" }, { href: "/route", label: "Best route" }, { href: "/board", label: "Price board" }, { href: "/pools", label: "Pools" }, { href: "/vote", label: "Lock and vote" }, { href: "/practice", label: "Practice mode" }] },
+  { title: "Product", links: [{ href: "/app", label: "Swap" }, { href: "/board", label: "Price board" }, { href: "/pools", label: "Pools" }, { href: "/vote", label: "Lock and vote" }, { href: "/practice", label: "Practice mode" }] },
   { title: "Build", links: [{ href: "/builders", label: "For builders" }, { href: "/docs/sdk", label: "SDK" }, { href: "/docs/mcp", label: "MCP server" }, { href: "/docs/api", label: "API" }, { href: "/tape", label: "Rate tape" }, { href: "/status", label: "Status" }] },
   { title: "Legal", links: [{ href: "/legal/terms", label: "Terms" }, { href: "/legal/privacy", label: "Privacy" }, { href: "/legal/regions", label: "Regions" }, { href: "/legal/risk", label: "Risks" }] },
 ];

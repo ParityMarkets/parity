@@ -1,7 +1,5 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Arrow } from "../Icons";
 import { Empty, Loading } from "../PageHead";
 import { compactUsd, gapText, price } from "@/lib/format";
 import type { Board, BoardRow, BoardVenue } from "@/lib/types";
@@ -41,12 +39,11 @@ function Row({ row, open }: { row: BoardRow; open: boolean }) {
         <span className="gb-real num" data-l="Real price">{price(row.realPrice)}<small>USDG</small></span>
         <Strip row={row} />
         <span className={`gb-wide num${widest && widest.gapBps > 0 ? " up" : ""}`} data-l="Widest">{widest ? gapText(widest.gapBps) : "-"}<small>{row.venues.length} {row.venues.length === 1 ? "pool" : "pools"}</small></span>
-        <Link className="gb-go" href={`/route?stock=${row.symbol}`} onClick={(e) => e.stopPropagation()} aria-label={`Route ${row.symbol}`}>Route <Arrow /></Link>
       </summary>
       <div className="tbl-wrap gb-pools">
         <table className="tbl stack">
           <thead>
-            <tr><th>Pool</th><th>Pair</th><th className="r">Price, USDG</th><th className="r">Against the real price</th><th className="r">Depth within 2%</th><th className="r">Router</th></tr>
+            <tr><th>Pool</th><th>Pair</th><th className="r">Price, USDG</th><th className="r">Against the real price</th><th className="r">Depth within 2%</th></tr>
           </thead>
           <tbody>
             {row.venues.map((v) => (
@@ -56,7 +53,6 @@ function Row({ row, open }: { row: BoardRow; open: boolean }) {
                 <td className="r num" data-l="Price, USDG">{price(v.priceUsdg)}</td>
                 <td className={`r num${v.gapBps > 0 ? " up" : ""}`} data-l="Against the real price">{gapText(v.gapBps)} {v.gapBps === 0 ? "" : v.gapBps > 0 ? "above" : "below"}</td>
                 <td className="r num" data-l="Depth within 2%">{compactUsd(v.depthUsd)}</td>
-                <td className="r muted" data-l="Router">{v.venue.routable ? "Routed" : "Shown only"}</td>
               </tr>
             ))}
           </tbody>

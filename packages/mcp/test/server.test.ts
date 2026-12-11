@@ -59,7 +59,7 @@ describe("parity MCP server", () => {
   it("lists its tools", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["best_route", "fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_route", "prepare_swap", "price_gap_board", "quote", "rate_tape"]);
+    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "price_gap_board", "quote", "rate_tape"]);
   });
   it("reads the clock: Saturday noon in New York is the weekend", async () => {
     const c = await connect();
@@ -132,7 +132,7 @@ describe("parity MCP server", () => {
     } as unknown as PublicClient;
     const [a, b] = InMemoryTransport.createLinkedPair();
     const parity = new Parity({ engineUrl: "http://engine.test/api", client: routeChain, fetch: routeFetch });
-    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: routeFetch }).connect(b);
+    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: routeFetch, router: true }).connect(b);
     const c = new Client({ name: "test", version: "1" });
     await c.connect(a);
     const r = json(await c.callTool({ name: "best_route", arguments: { side: "buy", stock: "NVDA", amount: "1300" } }));
