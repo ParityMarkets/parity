@@ -14,7 +14,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ path: string[] 
     const upstream = await fetch(`${ENGINE_URL}/api/${p}${search}`, {
       cache: "no-store",
       signal: p === "stream" ? req.signal : AbortSignal.timeout(12_000),
-      headers: { accept: p === "stream" ? "text/event-stream" : "application/json" },
+      headers: {
+        accept: p === "stream" ? "text/event-stream" : "application/json",
+        // the visitor's own address, so the engine's per-visitor budget is not shared by everyone
+        "x-forwarded-for": (req.headers.get("x-forwarded-for") || "").split(",")[0]!.trim() || "unknown",
+      },
     });
     const headers = new Headers({ "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" });
     if (p === "stream") headers.set("x-accel-buffering", "no");

@@ -3,13 +3,15 @@ import { useState } from "react";
 
 export function ProblemFigure() {
   const [par, setPar] = useState(false);
+  // the reveal adds "in" outside React; once someone clicks, keep it so a re-render never hides the chart
+  const [shown, setShown] = useState(false);
   return (
-    <div className={`fig${par ? " par" : ""}`} data-r="">
+    <div className={`fig${par ? " par" : ""}${shown ? " in" : ""}`} data-r="">
       <div className="fig-head">
         <span className="mono">One weekend, one pool</span>
         <div className="seg" role="group" aria-label="Pool type">
-          <button aria-pressed={!par} onClick={() => setPar(false)}>Flat fee pool</button>
-          <button aria-pressed={par} onClick={() => setPar(true)}>Parity pool</button>
+          <button aria-pressed={!par} onClick={() => { setShown(true); setPar(false); }}>Flat fee pool</button>
+          <button aria-pressed={par} onClick={() => { setShown(true); setPar(true); }}>Parity pool</button>
         </div>
       </div>
       <svg viewBox="0 0 600 310" role="img" aria-label="A pool price going stale over a weekend and the gap taken at the Monday open">

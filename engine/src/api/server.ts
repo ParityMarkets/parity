@@ -56,11 +56,14 @@ export function startApi(port: number, host: string, opts: ApiOptions, stream: S
       return res.end();
     }
     if (req.method !== "GET") return send(405, { error: "GET only" });
-    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "-").split(",")[0]!.trim();
+    // The engine is reached through the site: the site passes each visitor's address on, so the budget is per
+    // visitor. A request with no forwarded address is the site's own server rendering a page, and is not counted.
+    const fwd = req.headers["x-forwarded-for"];
+    const ip = fwd ? String(fwd).split(",")[0]!.trim() : "";
     const now = Date.now();
-    const b = budget.get(ip);
-    if (!b || now - b.at > 60_000) budget.set(ip, { n: 1, at: now });
-    else if (++b.n > per) return send(429, { error: "slow down" });
+    const b = ip ? budget.get(ip) : undefined;
+    if (ip && (!b || now - b.at > 60_000)) budget.set(ip, { n: 1, at: now });
+    else if (ip && b && ++b.n > per) return send(429, { error: "slow down" });
     if (budget.size > 50_000) budget.clear();
 
     let url: URL;

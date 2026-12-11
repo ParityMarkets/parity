@@ -24,5 +24,6 @@ export function txError(e: unknown): string {
   if (/user rejected|denied|4001/i.test(m)) return "The transaction was declined in the wallet.";
   if (/insufficient funds/i.test(m)) return "Not enough ETH for gas.";
   if (/SwapsPaused|StockHalted/i.test(m)) return "Swaps in this pool are paused right now.";
+  if (/quoteExact|reverted/i.test(m)) return "This pool cannot fill that swap right now. It may not have enough liquidity yet. Try a smaller amount, or practice mode.";
   return m.replace(/https?:\/\/\S+/g, "").slice(0, 180);
 }

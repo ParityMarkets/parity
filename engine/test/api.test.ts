@@ -110,9 +110,11 @@ describe("api", () => {
     ctrl.abort();
   });
 
-  it("limits a single address", async () => {
+  it("limits a single visitor, not the site's own server", async () => {
     let last = 200;
-    for (let i = 0; i < 60; i++) last = (await fetch(root + "/api/clock")).status;
+    for (let i = 0; i < 60; i++) last = (await fetch(root + "/api/clock", { headers: { "x-forwarded-for": "203.0.113.7" } })).status;
     expect(last).toBe(429);
+    expect((await fetch(root + "/api/clock", { headers: { "x-forwarded-for": "203.0.113.8" } })).status).toBe(200);
+    expect((await fetch(root + "/api/clock")).status).toBe(200);
   });
 });
