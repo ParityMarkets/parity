@@ -23,6 +23,7 @@ export default function TokenPage() {
           title="Every trade burns the supply."
           sub={`Every trade of ${SYM} feeds the burn pot. Every 30 minutes it buys ${SYM} and burns it, so the supply only goes down. Every burn is a transaction anyone can check.`}
         />
+        {SITE.tokenBuyUrl ? <p className="tok-buy"><a className="btn btn-a" href={SITE.tokenBuyUrl} target="_blank" rel="noopener">Buy ${SYM} on Pons</a></p> : null}
         <Boundary label="Burn"><BurnBoard /></Boundary>
         <div className="section tight">
           <div className="tok-addr">

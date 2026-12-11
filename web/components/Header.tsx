@@ -69,7 +69,7 @@ export function Header() {
         </nav>
         <div className="hdr-r">
           <Social className="" />
-          {SITE.tokenSymbol && SITE.tokenBuyUrl ? <a className="hdr-tok" href={SITE.tokenBuyUrl} target="_blank" rel="noopener">${SITE.tokenSymbol}</a> : null}
+          {SITE.tokenSymbol ? <Link className={`hdr-tok${active("/token") ? " on" : ""}`} href="/token">${SITE.tokenSymbol}</Link> : null}
           <Link className="btn btn-a" href="/app">Launch app</Link>
           <button className="ico" id="theme" aria-label="Switch theme" onClick={toggleTheme}>
             <MoonIcon />
@@ -84,8 +84,7 @@ export function Header() {
         {items.map((i) => (
           <Link key={i.href} href={i.href} className={active(i.href) ? "on" : undefined} aria-current={active(i.href) ? "page" : undefined} onClick={() => setOpen(false)}>{i.label}</Link>
         ))}
-        {SITE.tokenSymbol && SITE.tokenBuyUrl ? <a href={SITE.tokenBuyUrl} target="_blank" rel="noopener" onClick={() => setOpen(false)}>Buy ${SITE.tokenSymbol}</a> : null}
-        {SITE.tokenSymbol ? <Link href="/token" onClick={() => setOpen(false)}>${SITE.tokenSymbol} burns</Link> : null}
+        {SITE.tokenSymbol ? <Link href="/token" onClick={() => setOpen(false)}>${SITE.tokenSymbol}</Link> : null}
         {home ? null : <Link href="/" onClick={() => setOpen(false)}>Home</Link>}
         <div className="soc"><Social className="m" /></div>
       </div>
