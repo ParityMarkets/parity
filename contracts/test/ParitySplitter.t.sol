@@ -63,15 +63,15 @@ contract ParitySplitterTest is Test {
         factory = new MockFactory(escrow, address(0), address(0));
         address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         pot = new PotStub(predicted, address(factory));
-        splitter = new ParitySplitter(payee, payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 9000, 1000);
+        splitter = new ParitySplitter(payee, payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 8000, 2000);
         assertEq(address(splitter), predicted);
     }
 
-    function test_dividesNinetyTenExactly() public {
+    function test_dividesTheSharesExactly() public {
         vm.deal(address(splitter), 1 ether + 1);
         splitter.distribute();
-        assertEq(payee.balance, 0.9 ether);
-        assertEq(address(pot).balance, 0.1 ether + 1, "the pot takes the rounding dust");
+        assertEq(payee.balance, 0.8 ether);
+        assertEq(address(pot).balance, 0.2 ether + 1, "the pot takes the rounding dust");
         assertEq(splitter.totalDivided(), 1 ether + 1);
     }
 
@@ -79,7 +79,7 @@ contract ParitySplitterTest is Test {
         vm.deal(address(splitter), amount);
         splitter.distribute();
         assertEq(payee.balance + address(pot).balance, amount);
-        assertEq(payee.balance, (uint256(amount) * 9000) / 10_000);
+        assertEq(payee.balance, (uint256(amount) * 8000) / 10_000);
     }
 
     function test_sweepReleasesTheCurveAndClaimsTheEscrow() public {
@@ -97,8 +97,8 @@ contract ParitySplitterTest is Test {
         vm.deal(address(this), 10 ether);
         curve.buy{value: 10 ether}(10 ether, 0, address(this));
         splitter.sweep();
-        assertEq(payee.balance, (0.3 ether * 9000) / 10_000);
-        assertEq(address(pot).balance, 0.3 ether - (0.3 ether * 9000) / 10_000);
+        assertEq(payee.balance, (0.3 ether * 8000) / 10_000);
+        assertEq(address(pot).balance, 0.3 ether - (0.3 ether * 8000) / 10_000);
         // a second sweep with nothing on the curve does not revert
         splitter.sweep();
     }
@@ -107,12 +107,12 @@ contract ParitySplitterTest is Test {
         pot.setRefuse(true);
         vm.deal(address(splitter), 1 ether);
         splitter.distribute();
-        assertEq(splitter.potPending(), 0.1 ether);
-        assertEq(payee.balance, 0.9 ether);
+        assertEq(splitter.potPending(), 0.2 ether);
+        assertEq(payee.balance, 0.8 ether);
         assertEq(splitter.undivided(), 0);
         pot.setRefuse(false);
         splitter.retry();
-        assertEq(address(pot).balance, 0.1 ether);
+        assertEq(address(pot).balance, 0.2 ether);
         assertEq(splitter.potPending(), 0);
     }
 
@@ -131,7 +131,7 @@ contract ParitySplitterTest is Test {
         assertEq(splitter.payee(), address(next));
         vm.deal(address(splitter), 1 ether);
         splitter.distribute();
-        assertEq(address(next).balance, 0.9 ether);
+        assertEq(address(next).balance, 0.8 ether);
     }
 
     function test_aRefusingPayeeCollectsItsOwnPending() public {
@@ -143,20 +143,20 @@ contract ParitySplitterTest is Test {
         r.set(true);
         vm.deal(address(splitter), 1 ether);
         splitter.distribute();
-        assertEq(splitter.payeePendingOf(address(r)), 0.9 ether);
+        assertEq(splitter.payeePendingOf(address(r)), 0.8 ether);
         address payable to = payable(makeAddr("to"));
         r.collect(splitter, to);
-        assertEq(to.balance, 0.9 ether);
+        assertEq(to.balance, 0.8 ether);
     }
 
     function test_constructorRefusesBadWiring() public {
         PotStub other = new PotStub(address(0xBEEF), address(factory));
         vm.expectRevert(ParitySplitter.PotNotWired.selector);
-        new ParitySplitter(payee, payable(address(other)), ILaunchFeeEscrow(address(escrow)), 9000, 1000);
+        new ParitySplitter(payee, payable(address(other)), ILaunchFeeEscrow(address(escrow)), 8000, 2000);
         vm.expectRevert(ParitySplitter.BadShares.selector);
-        new ParitySplitter(payee, payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 9000, 2000);
+        new ParitySplitter(payee, payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 8000, 3000);
         vm.expectRevert(ParitySplitter.SameWallet.selector);
-        new ParitySplitter(payable(address(pot)), payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 9000, 1000);
+        new ParitySplitter(payable(address(pot)), payable(address(pot)), ILaunchFeeEscrow(address(escrow)), 8000, 2000);
     }
 
     function test_parityTokensGoToThePot() public {

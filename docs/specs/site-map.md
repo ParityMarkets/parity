@@ -12,7 +12,7 @@ site pages, with the open one marked; on the app's pages it lists the app's sect
 | `/problem` | The problem | The week in hours, a week and a day as strips of sessions, the stale-price figure, the four cases (overnight, weekend, holiday, the open) with Parity's answer to each, one gap in two pools | SDK clock and fee |
 | `/fee` | The fee | The live market clock, every session with its guard, the week chart, the simulator with swap size and hours closed, one swap line by line, who the fee is paid to, kept for LPs | SDK clock and fee, engine |
 | `/tokens` | Real tokens | Every verified token with its whole contract address and feeds, lookalikes found by the scanner, how a token gets listed, halts, splits and dividends | SDK addresses, engine |
-| `/lock-and-vote` | Lock and vote, explained | The weight curve, the lock calculator, the epoch running now, where a swap fee goes, bribes, the locker pot; leads into `/vote` | SDK fee settings, local clock |
+| `/lock-and-vote` | Lock and vote, explained | The weight curve, the lock calculator, the epoch running now, where a swap fee goes, bribes, the burn; leads into `/vote` | SDK fee settings, local clock |
 | `/liquidity` | For liquidity providers, explained | The four protections, managed vaults, kept for LPs, each pool's gap replays; leads into `/lp` | SDK fee settings, engine |
 | `/builders` | For builders | The builders panel, SDK, MCP server, API and rate tape with the docs' own code; leads into `/docs` | static, engine |
 | `/faq` | Questions | Every question, sorted by topic (`web/lib/faq.ts`); the homepage shows eight of them | static |
@@ -22,7 +22,7 @@ site pages, with the open one marked; on the app's pages it lists the app's sect
 | `/pools/[id]/gaps` | Gap replays | Every market closure of the pool, newest first: length, swaps, kept for LPs, drift, gap at the open, time back within the band; the closure in progress | engine |
 | `/pools/[id]/gaps/[closure]` | Gap replay | One closure (id: the New York date of the close): figures, a chart of real and pool price, every swap from the close to the open and on until the pool is back within the band | engine |
 | `/lp` | For LPs | Vaults, fees earned, gap fees captured from stale-price swaps | engine + wallet |
-| `/vote` | Lock and vote | Lock (1 to 52 weeks), voting power, the locker pot (in the pot, paid out this week, next payout, locked now, your share), this epoch's votes per pool, claim fees and bribes, post a bribe | chain + wallet + engine |
+| `/vote` | Lock and vote | Lock (1 to 52 weeks), voting power, this epoch's votes per pool, claim fees and bribes, post a bribe | chain + wallet + engine |
 | `/tape` | Rate tape | Live table of every pool's session, gap and fees, and its last closure, streamed | engine SSE |
 | `/practice` | Practice | The swap screen with a browser-kept practice balance, real prices and the real fee model | engine (prices) |
 | `/portfolio` | Portfolio | Wallet balances of listed tokens, vault shares, lock, votes, claimable rewards | chain + engine |
@@ -42,10 +42,8 @@ site pages, with the open one marked; on the app's pages it lists the app's sect
 - "Kept for LPs" is the gap fees and guards that stale-price traders paid to liquidity providers, counted from
   real swaps. Never what another pool would have lost. Spec: `docs/specs/kept-and-gap-replays.md`.
 - The Parity token is "the Parity token"; its ticker is read from `NEXT_PUBLIC_TOKEN_SYMBOL` at build time.
-- How the token launched and how its trading fees are divided are not described on the site. The locker pot is
-  (`/lock-and-vote`, `/vote`): what the pot does, how a week's payout is scaled and shared, never the shares of the
-  division. Near every lock action: "Locked tokens cannot be sold until the lock ends. Rewards follow real activity
-  and can be zero." Never a fixed return or a yearly rate.
+- How the token launched and how its tax is divided are not described on the site. The burn is (`/lock-and-vote`):
+  what the burn contract does and that the supply falls, never the shares.
 
 ## Homepage sections (ids checked by the smoke test)
 

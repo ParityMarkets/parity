@@ -17,7 +17,7 @@ interface Status {
 const KEEPERS: Record<string, string> = {
   vaults: "Re-centres managed vaults",
   clock: "Writes earnings windows",
-  pot: "Divides the token's fees and pays the locker pot",
+  burn: "Divides the token's tax and burns",
 };
 
 export function StatusBoard() {

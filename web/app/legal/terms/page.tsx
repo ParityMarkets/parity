@@ -7,7 +7,7 @@ export default function Terms() {
     <>
       <div className="kicker mono"><i></i>Legal</div>
       <h1>Terms of use</h1>
-      <p className="updated">Last updated 10 December 2026</p>
+      <p className="updated">Last updated 7 December 2026</p>
 
       <h2>What Parity is</h2>
       <p>Parity is open source software: smart contracts on Robinhood Chain, this website, an engine that reads the chain, a software development kit and an MCP server. The website is an interface to contracts that anyone can call directly. Using any part of it means you accept these terms.</p>
@@ -20,9 +20,6 @@ export default function Terms() {
 
       <h2>No custody</h2>
       <p>Parity never holds your keys or your funds. You sign every transaction in your own wallet. Funds you put into a pool, a vault or a lock are held by those contracts under the rules written in their code, which are public.</p>
-
-      <h2>Locking is at your own risk</h2>
-      <p>Locking the Parity token in the lock contract is your own decision and at your own risk. Locked tokens cannot be sold, moved or withdrawn until the lock ends, whatever happens to their price. What the locker pot pays follows real activity and can be zero. Nothing about locking is a promise of any return.</p>
 
       <h2>Stock tokens</h2>
       <p>Stock tokens are issued by Robinhood, not by Parity. Their price, availability, multiplier, pauses and redemption are controlled by their issuer. Parity is not part of Robinhood and is not endorsed by it. Owning a stock token is not the same as owning the share it tracks.</p>

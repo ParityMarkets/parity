@@ -94,7 +94,7 @@ export default function Home() {
             <div data-r="" style={d(1)}><span className="mono">Vote</span><h3>Back a pool each epoch</h3><p>Votes run for one week, from Thursday to Thursday. Vote again any time in the week to change them.</p></div>
             <div data-r="" style={d(2)}><span className="mono">Earn</span><h3>Collect what it trades</h3><p>Voters receive the voter share of the fees of the pools they backed. Bribes add to it.</p></div>
           </div>
-          <FullPage href="/lock-and-vote">Weight, epochs, bribes and the locker pot</FullPage>
+          <FullPage href="/lock-and-vote">Weight, epochs, bribes and the burn</FullPage>
         </div>
       </section>
 

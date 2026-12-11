@@ -27,7 +27,7 @@ export default function Risk() {
       <p>A pool holds two tokens and sells the one that is rising. Liquidity can be worth less than holding the two tokens. The gap fee and the guard reduce what stale-price trades take from a pool, they do not remove it: a swap can still keep up to the band, and the guard is a fixed schedule, not a forecast. Managed vaults depend on a keeper that can be late or stop.</p>
 
       <h2>Locking and voting</h2>
-      <p>Locked tokens cannot be withdrawn or sold before the lock ends. Voter fees and bribes depend on what pools trade and what others post, and the locker pot pays out only what real activity puts into it. All of them can be zero. The Parity token can lose all of its value.</p>
+      <p>Locked tokens cannot be withdrawn before the lock ends. Voter fees and bribes depend on what pools trade and what others post; they can be zero. The Parity token can lose all of its value.</p>
 
       <h2>Governance and keys</h2>
       <p>Some settings can change through a timelock with a public delay, and an emergency guardian can pause swaps. Whoever holds those keys can make mistakes or lose them. What each role can and cannot do is written in the contracts and described in the docs.</p>

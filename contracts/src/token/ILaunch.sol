@@ -77,8 +77,9 @@ interface ILaunchFactory {
     function feeEscrow() external view returns (address);
 }
 
-interface IParityToken {
+interface IBurnable {
     function balanceOf(address who) external view returns (uint256);
     function totalSupply() external view returns (uint256);
     function transfer(address to, uint256 value) external returns (bool);
+    function burn(uint256 value) external;
 }

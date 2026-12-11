@@ -44,7 +44,7 @@ export const STATE = {
   lookalikes: [],
   recentSwaps: [],
   epoch: null,
-  contracts: { hook: "0x0000000000000000000000000000000000000fc0", registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, lockerPot: null },
+  contracts: { hook: "0x0000000000000000000000000000000000000fc0", registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, burnPot: null },
   stats: { volume24hUsd: "48000", fees24hUsd: "31.5", gapFees24hUsd: "4.2", swaps24h: 12, tvlUsd: "250000" },
 };
 
@@ -102,7 +102,7 @@ export function startStub(port = 0) {
     const g = url.pathname.match(/^\/api\/pools\/(0x[0-9a-f]{64})\/gaps\/(\d{4}-\d{2}-\d{2})$/);
     // like the engine: a date the market did not close from (a Saturday) is not a closure
     if (g) return g[1] === POOL_ID && g[2] !== "2026-12-12" ? json({ replay: counted() && g[2] === "2026-12-11" ? REPLAY : null }) : json({ error: "not found" }, 404);
-    if (url.pathname === "/api/status") return json({ ok: true, engine: { startedAt: NOW - 3600, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW - 5, chainHead: 1002, lastError: null }, keepers: [{ name: "vaults", on: true, lastRunAt: NOW - 60, lastOkAt: NOW - 60, lastError: null }, { name: "pot", on: false, lastRunAt: null, lastOkAt: null, lastError: null }], feeds: [{ symbol: "NVDA", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", updatedAt: NOW - 120, liveAge: 120, fresh: true }] });
+    if (url.pathname === "/api/status") return json({ ok: true, engine: { startedAt: NOW - 3600, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW - 5, chainHead: 1002, lastError: null }, keepers: [{ name: "vaults", on: true, lastRunAt: NOW - 60, lastOkAt: NOW - 60, lastError: null }, { name: "burn", on: false, lastRunAt: null, lastOkAt: null, lastError: null }], feeds: [{ symbol: "NVDA", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", updatedAt: NOW - 120, liveAge: 120, fresh: true }] });
     if (url.pathname === "/api/health") return json({ ok: true, engine: { startedAt: NOW, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW, chainHead: 1000 }, keepers: [], feeds: [] });
     if (url.pathname === `/api/pools/${POOL_ID}`) return json({ pool: STATE.pools[0], swaps: [], history: [] });
     if (url.pathname.startsWith("/api/pools/0x")) return json({ pool: null, swaps: [], history: [] });

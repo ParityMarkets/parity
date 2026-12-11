@@ -55,7 +55,7 @@ export const SITE_PAGES: SitePage[] = [
   { href: "/problem", id: "problem", n: "01", label: "Problem", title: "The problem", line: "What a closed market costs the people who provide liquidity." },
   { href: "/fee", id: "fee", n: "02", label: "The fee", title: "The fee", line: "Every session, the live clock, the simulator and one swap line by line." },
   { href: "/tokens", id: "tokens", n: "03", label: "Tokens", title: "Real tokens", line: "The verified stock tokens, their contracts and how a token gets listed." },
-  { href: "/lock-and-vote", id: "vote", n: "04", label: "Lock and vote", title: "Lock and vote", line: "Locks, weight, weekly epochs, voter fees, bribes and the locker pot." },
+  { href: "/lock-and-vote", id: "vote", n: "04", label: "Lock and vote", title: "Lock and vote", line: "Locks, weight, weekly epochs, voter fees, bribes and the burn." },
   { href: "/liquidity", id: "lps", n: "05", label: "For LPs", title: "For liquidity providers", line: "The four protections, managed vaults and what stale prices paid you." },
   { href: "/builders", id: "builders", n: "06", label: "Builders", title: "For builders", line: "The SDK, the MCP server for agents, the API and the rate tape." },
   { href: "/faq", id: "faq", n: "07", label: "FAQ", title: "Questions", line: "Every question, sorted by topic." },

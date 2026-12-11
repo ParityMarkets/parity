@@ -146,11 +146,7 @@ test("the site pages carry the hook's own numbers and lead into the app", async 
   const tokens = await page("/tokens");
   for (const a of ["0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", "0x117cc2133c37b721f49de2a7a74833232b3b4c0c", "0x5fc5360d0400a0fd4f2af552add042d716f1d168"]) assert.ok(tokens.t.includes(a), `/tokens lacks ${a}`);
   const vote = await page("/lock-and-vote");
-  for (const w of ["1 to 52", "Thursday", "20%", "80%", "up to 4 ahead", "The locker pot", "tokens x time left", "Locked tokens cannot be sold until the lock ends. Rewards follow real activity and can be zero."]) assert.ok(vote.t.includes(w), `/lock-and-vote lacks ${w}`);
-  // the app's pot panel: an empty state while the pot is not configured, never invented figures
-  const app = await page("/vote");
-  for (const w of ["The locker pot", "Lock your tokens for 1 to 52 weeks and earn a share of the fees every week. The longer you lock, the bigger your share.", "The pot is not live yet"]) assert.ok(app.t.includes(w), `/vote lacks ${w}`);
-  assert.ok(!app.t.includes("In the pot"), "/vote shows no pot figures without a pot");
+  for (const w of ["1 to 52", "Thursday", "20%", "80%", "up to 4 ahead", "supply falls"]) assert.ok(vote.t.includes(w), `/lock-and-vote lacks ${w}`);
   assert.ok(vote.html.includes('href="/vote"') && vote.html.includes('id="weeks"'), "/lock-and-vote has the calculator and leads into /vote");
   const lp = await page("/liquidity");
   for (const w of ["Gap fee", "Clock guard", "Sandwich guard", "Anti-snipe", "Managed vaults", "Kept for liquidity providers 5.32 USDG", "Weekend, 11 Dec"]) assert.ok(lp.t.includes(w), `/liquidity lacks ${w}`);

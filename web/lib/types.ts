@@ -118,7 +118,7 @@ export interface Contracts {
   distributor: string | null;
   bribes: string | null;
   splitter: string | null;
-  lockerPot: string | null;
+  burnPot: string | null;
 }
 
 export interface VaultInfo {

@@ -256,7 +256,7 @@ export class LiveState {
       lookalikes: lookalikes(this.db),
       recentSwaps: swaps.map((s) => swapJson(s, this.rows)),
       epoch: null,
-      contracts: { hook: c.hook, registry: c.registry, clock: c.clock, timelock: c.timelock, lock: c.lock, voter: c.voter, distributor: c.distributor, bribes: c.bribes, splitter: c.splitter, lockerPot: c.lockerPot },
+      contracts: { hook: c.hook, registry: c.registry, clock: c.clock, timelock: c.timelock, lock: c.lock, voter: c.voter, distributor: c.distributor, bribes: c.bribes, splitter: c.splitter, burnPot: c.burnPot },
       stats: { volume24hUsd: cents(this.totals.vol), fees24hUsd: cents(this.totals.fees), gapFees24hUsd: cents(this.totals.gapFees), swaps24h: this.totals.swaps24h, tvlUsd: cents(this.totals.tvl) },
       ...this.extra(),
     };

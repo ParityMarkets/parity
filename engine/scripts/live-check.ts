@@ -22,7 +22,7 @@ const idx = new Indexer({
   db,
   client,
   getLogs: (a) => rawGetLogs(client, a),
-  cfg: { contracts: { hook: null, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, lockerPot: null, vaults: [] }, startBlock: head - span },
+  cfg: { contracts: { hook: null, registry: null, clock: null, timelock: null, lock: null, voter: null, distributor: null, bribes: null, splitter: null, burnPot: null, vaults: [] }, startBlock: head - span },
 });
 const t0 = Date.now();
 await idx.step();

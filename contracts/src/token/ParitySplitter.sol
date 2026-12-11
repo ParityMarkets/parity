@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {ILaunchCurve, ILaunchFactory, ILaunchFeeEscrow, IParityToken} from "./ILaunch.sol";
+import {ILaunchCurve, ILaunchFactory, ILaunchFeeEscrow, IBurnable} from "./ILaunch.sol";
 
 interface IPotView {
     function splitter() external view returns (address);
@@ -10,10 +10,10 @@ interface IPotView {
 }
 
 /// @title ParitySplitter
-/// @notice Receives the Parity token's trading fee income (ETH) and divides every amount two ways, by shares fixed at
-///         deployment: the payee wallet, and the pot (ParityLockerPot, which pays it to the token's lockers). Shares
-///         and the pot never change. The payee can hand its share to another address in two steps (propose, then
-///         the new address accepts); nobody else can change anything.
+/// @notice Receives the Parity token's trading tax (ETH) and divides every amount two ways, by shares fixed at
+///         deployment: the payee wallet, and the burn pot. Shares and the pot never change. The payee can hand its
+///         share to another address in two steps (propose, then the new address accepts); nobody else can change
+///         anything.
 ///
 ///         The launch factory never pushes the tax: it collects on the token's curve until released into the
 ///         factory's escrow, which keeps a ledger per recipient. `sweep` releases what is on the curve (while it is
@@ -23,7 +23,7 @@ interface IPotView {
 ///         Rounding: the payee's part is rounded down and the pot gets the rest, so the parts always add up to the
 ///         amount divided. A destination that refuses its ETH is recorded as pending and never holds up the other;
 ///         `retry` delivers pending amounts later. Parity tokens that end up here (an escrow credit in the token
-///         itself) are passed to the pot by `claimToken`, which shares them out to lockers like its ETH.
+///         itself) are passed to the pot by `claimToken`, which burns them.
 contract ParitySplitter {
     uint16 public constant BPS = 10_000;
     /// @dev a wallet can carry code: a capped push keeps such code from failing the division for everyone
@@ -31,7 +31,7 @@ contract ParitySplitter {
 
     address payable public payee;
     address payable public proposedPayee;
-    address payable public immutable pot;
+    address payable public immutable burnPot;
     ILaunchFeeEscrow public immutable escrow;
     uint16 public immutable payeeBps;
     uint16 public immutable potBps;
@@ -76,14 +76,14 @@ contract ParitySplitter {
     /// @dev The pot is deployed first, already pointing at this contract's address (predicted from the deployer's
     ///      nonce). If it is missing or points elsewhere, this constructor fails: the tax can never be aimed at a
     ///      splitter whose pot does not know it.
-    constructor(address payable payee_, address payable pot_, ILaunchFeeEscrow escrow_, uint16 payeeBps_, uint16 potBps_) {
-        if (payee_ == address(0) || pot_ == address(0) || address(escrow_) == address(0)) revert ZeroAddress();
-        if (payee_ == pot_ || payee_ == address(this) || payee_ == address(escrow_)) revert SameWallet();
+    constructor(address payable payee_, address payable burnPot_, ILaunchFeeEscrow escrow_, uint16 payeeBps_, uint16 potBps_) {
+        if (payee_ == address(0) || burnPot_ == address(0) || address(escrow_) == address(0)) revert ZeroAddress();
+        if (payee_ == burnPot_ || payee_ == address(this) || payee_ == address(escrow_)) revert SameWallet();
         if (payeeBps_ == 0 || potBps_ == 0 || uint256(payeeBps_) + potBps_ != BPS) revert BadShares();
-        if (pot_.code.length == 0 || IPotView(pot_).splitter() != address(this)) revert PotNotWired();
-        if (ILaunchFactory(IPotView(pot_).factory()).feeEscrow() != address(escrow_)) revert WrongEscrow();
+        if (burnPot_.code.length == 0 || IPotView(burnPot_).splitter() != address(this)) revert PotNotWired();
+        if (ILaunchFactory(IPotView(burnPot_).factory()).feeEscrow() != address(escrow_)) revert WrongEscrow();
         payee = payee_;
-        pot = pot_;
+        burnPot = burnPot_;
         escrow = escrow_;
         payeeBps = payeeBps_;
         potBps = potBps_;
@@ -112,23 +112,23 @@ contract ParitySplitter {
         amount = _divide();
     }
 
-    /// @notice Parity tokens credited here by the escrow, or sent here, go to the pot, which pays them to lockers.
+    /// @notice Parity tokens credited here by the escrow, or sent here, go to the pot and are burned there.
     function claimToken() external nonReentrant returns (uint256 amount) {
-        address t = IPotView(pot).token();
+        address t = IPotView(burnPot).token();
         if (t == address(0)) return 0;
         if (escrow.balanceOfToken(address(this), t) > 0) escrow.claimToken(t);
-        amount = IParityToken(t).balanceOf(address(this));
+        amount = IBurnable(t).balanceOf(address(this));
         if (amount == 0) return 0;
-        if (!IParityToken(t).transfer(pot, amount)) revert TransferFailed();
+        if (!IBurnable(t).transfer(burnPot, amount)) revert TransferFailed();
         emit TokensToPot(amount);
     }
 
     /// @notice The token's curve while its tax can still be released from it; zero before launch and after it moves
     ///         to its pool.
     function curve() public view returns (address) {
-        address t = IPotView(pot).token();
+        address t = IPotView(burnPot).token();
         if (t == address(0)) return address(0);
-        try ILaunchFactory(IPotView(pot).factory()).getLaunchedToken(t) returns (ILaunchFactory.Launch memory l) {
+        try ILaunchFactory(IPotView(burnPot).factory()).getLaunchedToken(t) returns (ILaunchFactory.Launch memory l) {
             if (l.exists && l.phase == ILaunchFactory.Phase.Curve) return l.curve;
         } catch {}
         return address(0);
@@ -156,8 +156,8 @@ contract ParitySplitter {
         uint256 b = potPending;
         if (b > 0) {
             potPending = 0;
-            (bool ok,) = pot.call{value: b}("");
-            if (ok) emit PendingPaid(pot, b);
+            (bool ok,) = burnPot.call{value: b}("");
+            if (ok) emit PendingPaid(burnPot, b);
             else potPending = b;
         }
     }
@@ -179,7 +179,7 @@ contract ParitySplitter {
         address payable p = payee;
         if (msg.sender != p) revert NotPayee();
         if (next == address(0)) revert ZeroAddress();
-        if (next == p || next == pot || next == address(this) || next == address(escrow)) revert SameWallet();
+        if (next == p || next == burnPot || next == address(this) || next == address(escrow)) revert SameWallet();
         proposedPayee = next;
         emit PayeeProposed(p, next);
     }
@@ -220,7 +220,7 @@ contract ParitySplitter {
         totalToPot += toPot;
         bool potOk = true;
         if (toPot > 0) {
-            (potOk,) = pot.call{value: toPot}("");
+            (potOk,) = burnPot.call{value: toPot}("");
             if (!potOk) potPending += toPot;
         }
         bool payeeOk = true;

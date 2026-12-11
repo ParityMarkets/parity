@@ -14,12 +14,12 @@ Compiler: solc 0.8.26, via-IR, optimizer 2,000 runs, EVM cancun. No proxies, no 
 | `MarketClock.sol` | sessions, calendar, earnings windows | no | timelock |
 | `governance/ParityTimelock.sol`, `governance/ParityAuth.sol` | delay and roles | no | admin |
 | `ParityVault.sol` | managed liquidity | LP funds | timelock (settings only) |
-| `vote/ParityLock.sol` | locked Parity tokens, lock history | yes | none (one-time setter) |
+| `vote/ParityLock.sol` | locked Parity tokens | yes | none (one-time setter) |
 | `vote/ParityVoter.sol` | votes | no | none |
 | `vote/FeeDistributor.sol` | voter fees | yes | none |
 | `vote/Bribes.sol` | bribes | yes | none |
-| `token/ParitySplitter.sol` | the token's fee income in transit | ETH in transit | none (payee handover) |
-| `token/ParityLockerPot.sol` | the lockers' weekly pot | ETH and Parity tokens until claimed | none (one-time setter) |
+| `token/ParitySplitter.sol` | the token's tax in transit | ETH in transit | none (payee handover) |
+| `token/ParityBurnPot.sol` | burn budget | ETH until burned | none (one-time setter) |
 
 ## Findings and fixes
 
@@ -85,18 +85,6 @@ minimum share count.
 `acceptOwnershipOf` lets the admin take ownership of contracts handed to the timelock without waiting. Accepting can
 only put a contract under the delay.
 
-### F-14 (design): locker pot rewards cannot be timed
-A weekly reward paid by the lock as it is at payout time could be taken by locking, or topping up, just before the
-payout. `ParityLockerPot` measures each epoch at its start instead: the locked share that scales the payout and every
-holder's weight (`amount * (end - start)`) come from `ParityLock`'s history at that moment. The lock writes each
-epoch's totals (from running sums of `amount` and `amount * end`, with ending locks removed at their boundary) before
-any call made at or after the boundary, and reads a holder's weight from the last change strictly before it, so the
-holders' weights add up to exactly the total and nothing done after an epoch starts can change what it pays. Claims
-are rounded down (the dust stays in the pot), marked per epoch before any transfer, and the pot has no owner and no
-way out but claims. Tests: `test/ParityLockerPot.t.sol` (late lock, top-up and extension before the release, a lock
-after the epoch ends, a re-entering claimer; fuzz and an invariant run that the pot never pays more than it
-received and that weights add up).
-
 ## Properties tested
 
 - The hook never holds a token; every voter fee it reports reaches the distributor; every fee is within its bounds
@@ -104,9 +92,7 @@ received and that weights add up).
 - `FeeMath` equals the SDK's `computeFee` on 300 generated inputs; `MarketClock` equals the SDK's clock on 411
   sampled seconds from 2026 to 2030.
 - The preview a user sees is the fee charged (fuzzed over price moves, times and sizes).
-- The locker pot never pays out more than it released, nor release more than it received; the holders' weights at
-  every written epoch start add up to exactly the lock's total (invariant test of random locks, top-ups,
-  extensions, withdrawals, income, time, releases and claims).
+- The burn lowers `totalSupply` by exactly what was burned, on the real launch factory (fork test).
 - The splitter's two parts always add up to what came in (fuzzed).
 - On a fork of mainnet: the real PoolManager, tokens, feeds, Universal Router and PositionManager (`test/fork`,
   `scripts/rehearsal`).
@@ -117,7 +103,7 @@ Slither 0.11.6 over `contracts/src` (dependencies, tests and scripts filtered): 
 
 | Check | Count | Verdict |
 |---|---|---|
-| `arbitrary-send-eth` (locker pot pays a claimer) | 1 | expected: a holder claims its own rewards, marked as claimed before the payment |
+| `arbitrary-send-eth` (burn pot pays the launch curve) | 1 | expected: the curve comes from the factory record of the one verified token |
 | `reentrancy-balance`, `reentrancy-eth`, `reentrancy-no-eth`, `reentrancy-benign`, `reentrancy-events` | 17 | every external entry of the flagged contracts is `nonReentrant`; the callees are the PoolManager (callbacks check `msg.sender`), Parity's own pot, a payee push capped at 50,000 gas, and listed tokens |
 | `uninitialized-state` (mappings) | 3 | false positive: mappings start empty |
 | `uninitialized-local` | 6 | intended zero starts |
