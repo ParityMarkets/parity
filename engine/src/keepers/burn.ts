@@ -1,5 +1,6 @@
-// The burn keeper, every 30 minutes with the bot key (PARITY_BOT_KEY):
-//   1. sweep the splitter when there is anything to divide (ETH waiting there, a credit in the launch escrow), and
+// The burn keeper, checked every minute with the bot key (PARITY_BOT_KEY), so a burn goes out as soon as it is due:
+//   1. sweep the splitter at most every 30 minutes when there is anything to divide (ETH waiting there, a credit in
+//      the launch escrow), and
 //      at least once an hour anyway, since tax still on the launch curve cannot be seen before it is released
 //   2. burn through the pot whenever the pot says it is ready (ParityBurnPot.preview)
 // Every decision about amounts and timing lives in the contracts; the keeper only calls them.
@@ -8,9 +9,10 @@ import { ParityBurnPotAbi, ParitySplitterAbi } from "parity-sdk";
 import type { Keeper } from "../engine.js";
 import type { Signer } from "./wallet.js";
 
+const SWEEP_EVERY = 30 * 60_000;
 const ESCROW = parseAbi(["function balanceOf(address) view returns (uint256)"]);
 
-export function burnKeeper(pub: PublicClient, bot: Signer | null, pot: string | null, splitter: string | null, everyMs = 30 * 60_000, now: () => number = () => Date.now()): Keeper & { lastSweepAt: number } {
+export function burnKeeper(pub: PublicClient, bot: Signer | null, pot: string | null, splitter: string | null, everyMs = 60_000, now: () => number = () => Date.now()): Keeper & { lastSweepAt: number } {
   const k = {
     name: "burn",
     everyMs,
@@ -25,8 +27,9 @@ export function burnKeeper(pub: PublicClient, bot: Signer | null, pot: string | 
       const undivided = (await pub.readContract({ address: s, abi: ParitySplitterAbi, functionName: "undivided" })) as bigint;
       const escrow = (await pub.readContract({ address: s, abi: ParitySplitterAbi, functionName: "escrow" })) as `0x${string}`;
       const credited = (await pub.readContract({ address: escrow, abi: ESCROW, functionName: "balanceOf", args: [s] }).catch(() => 0n)) as bigint;
-      const hourly = now() - k.lastSweepAt > 3600_000;
-      if (undivided > 0n || credited > 0n || hourly) {
+      const since = now() - k.lastSweepAt;
+      const hourly = since > 3600_000;
+      if (((undivided > 0n || credited > 0n) && since > SWEEP_EVERY) || hourly) {
         try {
           const r = await bot!.send(s, ParitySplitterAbi as never, "sweep");
           parts.push(`sweep ${r.hash}`);
