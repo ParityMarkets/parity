@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#how-a-swap-is-priced">Pricing</a> ·
+  <a href="#the-real-price-router">Router</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#contracts">Contracts</a> ·
   <a href="#engine-api">Engine API</a> ·
@@ -86,6 +87,26 @@ holiday, half days and earnings windows, all in New York time with daylight savi
 Feed freshness is measured in **live time**, which skips closed hours, so a Friday close price is still fresh on
 Monday morning and a feed that stops during a live session is caught at once. Full rules in
 [`docs/specs/clock.md`](docs/specs/clock.md).
+
+## The real-price router
+
+Stock tokens trade on many pools on Robinhood Chain, each drifting from the real price on its own. The router quotes
+every pool it can reach for the trade (Uniswap v2, v3 and v4, and Parity's own pools), sets each one's effective price
+against the real price, and sends the swap where the trader gets the most, split across up to three pools only when
+that returns at least 0.05% more. It builds one Universal Router transaction for the trader's own wallet, with a
+minimum out, and refuses a route that is more than 3% from the real price or whose price feed is out of date.
+
+The **price board** (`/board`) shows the same reading for every listed stock at once: its real price and how far above
+or below it each pool trades right now, widest gaps first, including the exchanges the router cannot reach (Aero,
+Ramses, Up, Alandale, Nami).
+
+| | |
+|---|---|
+| Router fee | 0.10% of what the swap returns (`ROUTER_FEE_BIPS` in `packages/sdk/src/bestroute.ts`), paid by the Universal Router's `PAY_PORTION` in the same transaction |
+| Contracts | none new: Uniswap's Universal Router 2.1.2 and Permit2 |
+| Where | `/route` on the site, `parity.bestRoute()` in the SDK, `best_route` and `prepare_route` in the MCP server |
+
+How it works and what was measured before building it: [`docs/specs/router.md`](docs/specs/router.md).
 
 ## Architecture
 
@@ -196,6 +217,8 @@ API. All routes are `GET`.
 | `/api/lp` | LP positions and earnings |
 | `/api/epochs` | Voting epochs, votes, fees and bribes per pool |
 | `/api/account/:address` | One wallet's positions, lock, votes and claimable rewards |
+| `/api/board` | Every listed stock's real price and how far above or below it each pool trades now, with its depth |
+| `/api/venues?stock=NVDA` | The pools the router quotes for one stock, deepest first |
 | `/api/status` | Indexer height, feed ages, keeper health, queued timelock calls |
 | `/api/stream` | Server-sent events for swaps, fees and session changes |
 
@@ -209,6 +232,15 @@ console.log(clock.session); // "regular", "pre", "after", "overnight" or "closed
 
 const fee = computeFee({ /* pool price, reference, session, liquidity, amount */ }, DEFAULT_FEE_PARAMS);
 console.log(pipsToPercent(fee.total));
+```
+
+```ts
+import { Parity } from "parity-sdk";
+
+const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
+const route = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000" });
+route.venues;   // every pool: amount out, effective price, distance from the real price
+const tx = parity.prepareBestRoute(route, { slippageBps: 50 }); // unsigned, for the trader's wallet
 ```
 
 `parity-sdk` holds the same market clock and fee function as the contracts, plus quotes, swap and liquidity
@@ -239,6 +271,8 @@ unsigned for the user's own wallet.
 | `rate_tape` | Recent fees per swap |
 | `fee_model` | The fee a swap would pay right now, part by part |
 | `quote`, `prepare_swap` | A quote, then an unsigned swap transaction |
+| `best_route`, `prepare_route` | Every pool against the real price and the route picked, then the unsigned transactions |
+| `price_gap_board` | Each stock's real price and how far above or below it every pool trades now |
 | `practice_swap`, `practice_balance` | Try a swap with practice funds |
 | `kept_for_lps`, `gap_replay` | What stale-price traders paid LPs, and a replay of a market closure |
 

@@ -25,6 +25,41 @@ Sources:
 | Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` | the standard Multicall3 deployment | code present, `getBlockNumber()` answers |
 | CREATE2 deployer | `0x4e59b44847b379578588920cA78FbF26c0B4956C` | the standard deterministic deployer | code present (69 bytes) |
 
+## Uniswap v2 and v3, for the router
+
+Checked 11 December 2026: code present on chain, and each one's `factory()` read back where it has one. The source is
+Uniswap's deployments feed (`developers.uniswap.org/deployments.json`, records for Robinhood Chain).
+
+| Contract | Address | Source | On-chain check |
+|---|---|---|---|
+| UniswapV3Factory | `0x1f7d7550B1b028f7571E69A784071F0205FD2EfA` | U | code 24 KB; fee tiers 100, 500, 3000 and 10000 (`feeAmountTickSpacing`) |
+| QuoterV2 | `0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7` | U | code 8 KB, `factory()` is the v3 factory |
+| UniswapV2Factory | `0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f` | U | code 14 KB |
+| UniswapV2Router02 | `0x89e5DB8B5aA49aA85AC63f691524311AEB649eba` | U | code 22 KB, `factory()` is the v2 factory, `WETH()` is WETH |
+| VolatilePairHook (v4) | `0x987E330F00B79864a07FE81dFaC344D0078ABCC0` | U | code present (a proxy); the only v4 hook besides Parity's the router swaps through |
+
+The Universal Router swapped through the v3 factory's pools on a fork of mainnet (`scripts/rehearsal`, stage
+`router`), which also confirms the factory and pool code hash it was built with.
+
+## Other exchanges, read by the price board
+
+Not routed. Each factory was read from a pool that trades a listed stock token (the pool's `factory()`), and checked
+by looking a pair up through it and reading the pool's tokens back.
+
+| Exchange | Factory | Pool lookup | On-chain check |
+|---|---|---|---|
+| Aero | `0xc63d7338c178e805c544B8f897066bD3BBcBE136` | `getPool(a, b, tickSpacing)` | code 9.5 KB; NVDA/USDG at spacing 10 is `0xA1513DA56f71b83D98124D645828A14a191b8010` |
+| Ramses | `0xE0c4ceb92d08CA985bB70fe0a22fEb121A9854A8` | `getPool(a, b, tickSpacing)` | code 3.4 KB; NVDA/USDG at spacing 10 is `0xdac1904D823F7d6bcAaF431ceEe40c934fEd321b` |
+| Up | `0x1ac9dB4a2608ba45D6127B1737949b51Bb54B7F3` | `getPool(a, b, tickSpacing)` | code 4.9 KB; NVDA/USDG at spacing 60 is `0x18A5aF4E442F8be68968Cc1f00D537F8af2D12Cd` |
+| Alandale | `0x16494A80E08Bcb9285D87b67149d7b01774D82F8` | `poolByPair(a, b)` | code 2.2 KB; NVDA/USDG is `0xF253847c7F46c7Ba100cdC316a0Df6B0e9b0A840` |
+| Nami | `0xDeDB80903df19f9dB9b393eb66E07511CB9ABdA2` | `poolByPair(a, b)` | code 10.7 KB; NVDA/USDG is `0x942Eb2607Eb6d7E3210f7ad987e409185a24c7af` |
+
+## The router fee
+
+| What | Address | Check |
+|---|---|---|
+| Router fee recipient | `0x63f840B0bbD179c65a1151A9c27BCaF1e0e6b289` | the team's wallet, an ordinary account (no code), given by the owner |
+
 ## Tokens
 
 | Token | Address | Source | On-chain check |
