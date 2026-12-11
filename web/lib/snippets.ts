@@ -2,7 +2,7 @@
 
 export const QUOTE = `import { Parity } from "parity-sdk";
 
-const parity = new Parity({ engineUrl: "https://<engine host>/api" });
+const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
 
 const quote = await parity.quote({ sell: "USDG", buy: "NVDA", amount: "1000", trader });
 quote.amountOutText; // what the V4 quoter says comes out
@@ -33,7 +33,7 @@ const mint = buildMint({ key, sqrtPriceX96, tickLower, tickUpper, amount0, amoun
 
 export const PRACTICE = `import { Practice } from "parity-sdk";
 
-const p = new Practice({ USDG: "25000" }, { engineUrl: "https://<engine host>/api" });
+const p = new Practice({ USDG: "25000" }, { engineUrl: "https://paritymarket.fun/api/engine" });
 await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 p.balances();`;
 
@@ -42,7 +42,7 @@ export const CONFIG = `{
     "parity": {
       "command": "npx",
       "args": ["tsx", "packages/mcp/src/main.ts"],
-      "env": { "PARITY_ENGINE_URL": "https://<engine host>/api" }
+      "env": { "PARITY_ENGINE_URL": "https://paritymarket.fun/api/engine" }
     }
   }
 }`;
@@ -82,7 +82,7 @@ export const ROUTES: [string, string][] = [
   ["GET /api/status", "Engine, keeper and feed health."],
 ];
 
-export const SSE = `const es = new EventSource("https://<engine host>/api/stream");
+export const SSE = `const es = new EventSource("https://paritymarket.fun/api/engine/stream");
 es.addEventListener("tick", (e) => {
   const t = JSON.parse(e.data); // { ts, poolId, pair, session, gapPips, feeBuy, feeSell }
 });`;

@@ -11,7 +11,8 @@ export interface Signer {
 }
 
 export function makeSigner(key: string, pub: PublicClient, url = rpcUrls()[0]!): Signer {
-  const account = privateKeyToAccount(key.trim() as `0x${string}`);
+  const k = key.trim();
+  const account = privateKeyToAccount((k.startsWith("0x") ? k : `0x${k}`) as `0x${string}`);
   const wallet: WalletClient = createWalletClient({ chain: robinhoodChain, account, transport: http(url, { timeout: 60_000 }) });
   return {
     address: account.address,

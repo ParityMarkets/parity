@@ -1034,3 +1034,17 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
   .lrow.reg-row .ad{font-size:11px}
   .more .mono i{width:18px}
 }
+
+/* the token page: the live countdown to the next burn */
+.burn-clock{border-top:1px solid var(--rule);padding:26px 0 30px}
+.burn-clock .mono{display:block;color:var(--muted);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:12px}
+.burn-clock b{display:block;font-family:var(--serif);font-weight:400;font-size:clamp(56px,9vw,120px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.burn-clock small{display:block;color:var(--faint);font-size:15px;margin-top:14px;line-height:1.5;max-width:46ch}
+.hdr-tok{flex:none;font-family:var(--mono);font-size:12.5px;letter-spacing:.04em;line-height:1;padding:9px 13px;margin-left:6px;border:1px solid var(--line);border-radius:var(--pill);white-space:nowrap;color:var(--fg);transition:border-color .3s}
+.hdr-tok:hover,.hdr-tok.on{border-color:var(--fg)}
+.tok-addr{border-top:1px solid var(--rule)}
+.tok-addr div{display:grid;grid-template-columns:160px minmax(0,1fr);gap:20px;padding:16px 0;border-bottom:1px solid var(--line)}
+.tok-addr span{color:var(--muted);font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;padding-top:3px}
+.tok-addr p{margin:0;overflow-wrap:anywhere}
+@media (max-width:600px){.hdr-tok{padding:8px 10px;font-size:11.5px;margin-left:0}.tok-addr div{grid-template-columns:minmax(0,1fr);gap:6px}}
+.tok-addr a{text-transform:none;letter-spacing:.02em}

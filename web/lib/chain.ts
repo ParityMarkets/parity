@@ -24,4 +24,5 @@ export const PARITY = {
   distributor: (process.env.NEXT_PUBLIC_PARITY_DISTRIBUTOR || "") as `0x${string}` | "",
   bribes: (process.env.NEXT_PUBLIC_PARITY_BRIBES || "") as `0x${string}` | "",
   token: (process.env.NEXT_PUBLIC_PARITY_TOKEN || "") as `0x${string}` | "",
+  burnPot: (process.env.NEXT_PUBLIC_PARITY_BURN_POT || "") as `0x${string}` | "",
 };
