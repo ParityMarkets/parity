@@ -64,6 +64,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     earningsFile: env.PARITY_EARNINGS_FILE || join(ENGINE_DIR, "earnings.json"),
     earningsSource: env.PARITY_EARNINGS_SOURCE || "",
     lookalikeScan: env.PARITY_LOOKALIKE_SCAN !== "0",
+    // the premium and discount board and the router's pool list; PARITY_VENUES_FROM_BLOCK starts the v4 pool scan
+    // later than the PoolManager's first pool (a rehearsal on a fork)
+    venues: env.PARITY_VENUES !== "0",
+    venuesFromBlock: env.PARITY_VENUES_FROM_BLOCK ? BigInt(env.PARITY_VENUES_FROM_BLOCK) : null,
+    // the stocks whose factory pools are looked up (all listed stocks when empty)
+    venueStocks: (env.PARITY_VENUE_STOCKS || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
     version: env.PARITY_VERSION || "dev",
   };
 }

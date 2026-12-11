@@ -61,6 +61,12 @@ CREATE TABLE IF NOT EXISTS swap_kept (
 );
 CREATE INDEX IF NOT EXISTS swap_kept_pool_ts ON swap_kept (pool_id, ts);
 CREATE INDEX IF NOT EXISTS swap_kept_ts ON swap_kept (ts);
+-- every Uniswap v4 pool between a listed stock token and USDG, WETH or ETH (the PoolManager's Initialize events), for
+-- the real-price board and the router
+CREATE TABLE IF NOT EXISTS venue_v4 (
+  id TEXT PRIMARY KEY, currency0 TEXT NOT NULL, currency1 TEXT NOT NULL, fee INTEGER NOT NULL, tick_spacing INTEGER NOT NULL,
+  hooks TEXT NOT NULL, block INTEGER NOT NULL
+);
 -- one replay per pool per market closure, written once when the closure is over and never changed
 CREATE TABLE IF NOT EXISTS gap_replays (
   pool_id TEXT NOT NULL, closure TEXT NOT NULL, kind TEXT NOT NULL, close_at INTEGER NOT NULL, open_at INTEGER NOT NULL,

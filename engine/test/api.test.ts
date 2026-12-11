@@ -92,6 +92,17 @@ describe("api", () => {
     expect(["closed", "overnight", "pre", "regular", "after"]).toContain(c.session);
   });
 
+  it("serves the price board and the router's pool list from memory", async () => {
+    const empty = await (await fetch(root + "/api/board")).json();
+    expect(empty.rows).toEqual([]);
+    engine.venues.board = { at: NOW, block: 7, session: "regular", minDepthUsd: "1000.00", venuesTracked: 1, rows: [{ symbol: "NVDA", name: "NVIDIA", token: nvda.token, realPrice: "130", realSource: "feed", feedUpdatedAt: NOW, fresh: true, paused: false, widestBps: 12, venues: [] }] };
+    const b = await (await fetch(root + "/api/board")).json();
+    expect(b.rows[0].symbol).toBe("NVDA");
+    expect(b.at).toBe(NOW);
+    expect(await (await fetch(root + "/api/venues?stock=NVDA")).json()).toEqual([]);
+    expect(await (await fetch(root + "/api/venues?stock=NOPE")).json()).toEqual([]);
+  });
+
   it("refuses everything but GET and unknown paths", async () => {
     expect((await fetch(root + "/api/state", { method: "POST" })).status).toBe(405);
     expect((await fetch(root + "/api/nope")).status).toBe(404);

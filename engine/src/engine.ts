@@ -17,6 +17,7 @@ import { lpStats } from "./lp.js";
 import { Votes } from "./votes.js";
 import { FeedHistory } from "./kept/history.js";
 import { KeptLedger, RANGES, type Range } from "./kept/ledger.js";
+import { VenueBook, V4_FIRST_BLOCK } from "./venues.js";
 
 export interface Keeper {
   name: string;
@@ -41,6 +42,7 @@ export class Engine {
   votes: Votes;
   history: FeedHistory;
   kept: KeptLedger;
+  venues: VenueBook;
   startedAt = Math.floor(Date.now() / 1000);
   lastIndexedAt: number | null = null;
   private timers: NodeJS.Timeout[] = [];
@@ -76,6 +78,7 @@ export class Engine {
     this.history = new FeedHistory(this.client, this.db, chainNow);
     this.kept = new KeptLedger(this.db, this.history, this.cfg.contracts.hook, chainNow);
     this.extraState.push(() => ({ kept: this.kept.headline() }));
+    this.venues = new VenueBook(this.db, this.client, () => this.cfg.contracts.hook, () => this.live.readings, () => ({ at: chainNow(), block: this.live.chainBlock }), this.cfg.venuesFromBlock ?? V4_FIRST_BLOCK, this.cfg.venueStocks);
   }
 
   earnings() {
@@ -101,6 +104,7 @@ export class Engine {
       feeds,
       timelock: this.timelockQueue(),
       stream: { clients: this.stream.size },
+      venues: { on: this.cfg.venues, tracked: this.venues.board?.venuesTracked ?? 0, boardAt: this.venues.board?.at ?? null, lastError: this.venues.lastError },
     };
   }
 
@@ -139,6 +143,8 @@ export class Engine {
       [new RegExp(`^/api/pools/${id}/kept$`), (_r, u, m) => (this.kept.closures(m[1]!.toLowerCase(), 0) ? this.keptRange(u, m[1]!.toLowerCase()) : undefined)],
       [new RegExp(`^/api/pools/${id}/gaps$`), (_r, _u, m) => this.kept.closures(m[1]!.toLowerCase())],
       [new RegExp(`^/api/pools/${id}/gaps/(\\d{4}-\\d{2}-\\d{2})$`), (_r, _u, m) => this.kept.replay(m[1]!.toLowerCase(), m[2]!)],
+      [/^\/api\/board$/, () => this.venues.board ?? { at: null, block: null, session: null, minDepthUsd: null, venuesTracked: 0, rows: [] }],
+      [/^\/api\/venues$/, (_r, u) => this.venues.forRouter(u.searchParams.get("stock") ?? "")],
       [/^\/api\/account\/(0x[0-9a-fA-F]{40})$/, (_r, _u, m) => accountView(this.db, this.client, this.live, m[1]!.toLowerCase(), this.accountParts)],
       ...this.extraRoutes,
     ];
@@ -223,6 +229,23 @@ export class Engine {
     this.loop("live", 15_000, () => this.refreshOnce());
     this.loop("kept", this.cfg.pollMs, () => this.kept.step().catch((e) => { this.kept.lastError = describeRpcError(e); }));
     if (this.cfg.lookalikeScan) this.loop("scan", 60_000, () => scanTokens(this.db, this.client));
+    if (this.cfg.venues) {
+      this.loop("venues-v4", 15_000, async () => {
+        try {
+          await this.venues.scanV4(this.indexer.head ?? (await this.client.getBlockNumber()));
+        } catch (e) {
+          this.venues.lastError = describeRpcError(e);
+        }
+      });
+      this.loop("venues", 30_000, async () => {
+        try {
+          await this.venues.refresh();
+          this.venues.lastError = null;
+        } catch (e) {
+          this.venues.lastError = describeRpcError(e);
+        }
+      });
+    }
     if (this.cfg.earningsSource === "nasdaq") this.loop("earnings", 6 * 3600_000, () => refreshFromNasdaq(ASSETS.filter((a) => a.kind === "stock").map((a) => a.symbol), this.cfg.earningsFile));
     for (const k of this.keepers) if (k.on) this.loop(k.name, k.everyMs, () => this.runKeeper(k));
     return this;
