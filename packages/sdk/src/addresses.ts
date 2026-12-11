@@ -9,7 +9,22 @@ export const UNISWAP = {
   stateView: "0xf3334192d15450cdd385c8b70e03f9a6bd9e673b",
   universalRouter: "0x204faca1764b154221e35c0d20abb3c525710498",
   permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3",
+  v3Factory: "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+  v3Quoter: "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7",
+  v2Factory: "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+  v2Router: "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
 } as const;
+
+/** Other exchanges on Robinhood Chain that trade the listed stock tokens. Their factories were read from pools that
+ *  trade the listed tokens and checked on chain (each pool's factory() and tokens). The real-price board reads their
+ *  prices; the router does not send swaps to them, since Uniswap's Universal Router cannot reach their pools. */
+export const OTHER_VENUES = [
+  { kind: "aero", name: "Aero", factory: "0xc63d7338c178e805c544b8f897066bd3bbcbe136", lookup: "tickSpacing", tiers: [1, 10, 50, 100, 200, 2000] },
+  { kind: "ramses", name: "Ramses", factory: "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", lookup: "tickSpacing", tiers: [1, 10, 50, 100, 200] },
+  { kind: "up", name: "Up", factory: "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3", lookup: "tickSpacing", tiers: [1, 10, 60, 100, 200] },
+  { kind: "alandale", name: "Alandale", factory: "0x16494a80e08bcb9285d87b67149d7b01774d82f8", lookup: "pair", tiers: [0] },
+  { kind: "nami", name: "Nami", factory: "0xdedb80903df19f9db9b393eb66e07511cb9abda2", lookup: "pair", tiers: [0] },
+] as const;
 
 export const CHAINLINK = {
   ethUsd: "0x78f3556b67e17df817d51ef5a990cdaf09e8d3a9",

@@ -1,7 +1,7 @@
 {
   "name": "parity-sdk",
-  "version": "0.1.1",
-  "description": "Typed client for Parity on Robinhood Chain: market clock, fee model, quotes, swaps, pools, votes.",
+  "version": "0.2.0",
+  "description": "Typed client for Parity on Robinhood Chain: market clock, fee model, quotes, swaps, the real-price router, pools, votes.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

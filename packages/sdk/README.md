@@ -20,6 +20,12 @@ await parity.kept("week");                 // kept for LPs this week, per pool a
 await parity.gaps(poolId);                 // the pool's market closures, newest first
 await parity.gap(poolId, "2026-12-11");    // one closure, replayed from the close to the open
 
+// the real-price router: every pool that trades the stock, each against the real price, and the best route
+const route = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000" });
+route.venues;    // each pool's amount out, effective price and vsRealBps (above the real price is positive)
+route.legs;      // the pick: one pool, or a split when that clearly gives more
+const swap = parity.prepareBestRoute(route, { slippageBps: 50 }); // one Universal Router call, 0.10% router fee
+
 const p = new Practice({ USDG: "25000" }, { engineUrl: "https://<engine host>/api" });
 await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 ```
@@ -29,6 +35,8 @@ await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 | `readClock`, `sessionAt`, `liveSecondsBetween`, `CALENDAR` | the market clock, identical to `MarketClock.sol` |
 | `computeFee`, `DEFAULT_FEE_PARAMS` | the fee formula, identical to `FeeMath.sol` |
 | `Parity` | pools and rates (engine), kept for LPs and gap replays (engine), quotes (chain), swap and approval transactions |
+| `Parity.bestRoute`, `findBestRoute`, `buildRouteCalldata` | the real-price router across Uniswap v2, v3 and v4 and Parity pools, with the router fee (`ROUTER_FEE_BIPS`) |
+| `discoverFactoryVenues`, `readVenueStates`, `v4Venue` | the pools that trade the listed stocks on every exchange, their prices and depth |
 | `buildMint`, `buildRemove`, `rangeFor` | PositionManager liquidity |
 | `Practice` | paper trading at live prices |
 | `ASSETS`, `UNISWAP`, `CHAINLINK` | verified addresses |

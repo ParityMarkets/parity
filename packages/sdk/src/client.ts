@@ -10,6 +10,8 @@ import { formatFixed, parseFixed } from "./math.js";
 import { buildSwapCalldata, encodeExactIn, encodeExactInSingle, ROUTER_HAS_HOP_FLOOR, type Hop } from "./router.js";
 import { ERC20_ABI, PERMIT2_ABI, QUOTER_ABI, type PoolKey } from "./uniswap.js";
 import { KEPT_RANGES, type GapClosures, type GapReplay, type KeptRange, type KeptSummary } from "./kept.js";
+import { buildRouteCalldata, findBestRoute, routeMinOut, venuesOnChain, type BestRoute, type RouteSide, type RouteWith } from "./bestroute.js";
+import { pairSides, v4Venue, type Venue } from "./venues.js";
 
 export interface PoolInfo {
   id: `0x${string}`;
@@ -99,7 +101,7 @@ export class Parity {
   constructor(o: ParityOptions = {}) {
     this.engineUrl = (o.engineUrl ?? "").replace(/\/$/, "");
     this.client = o.client ?? (createPublicClient({ chain: robinhoodChain, transport: http(o.rpcUrl ?? PUBLIC_RPC, { timeout: 20_000 }) }) as PublicClient);
-    this.f = o.fetch ?? fetch;
+    this.f = o.fetch ?? ((input, init) => fetch(input, init)); // a bare fetch called as a method throws in browsers
   }
 
   private async engine<T>(path: string): Promise<T> {
@@ -238,6 +240,47 @@ export class Parity {
     }
     const data = buildSwapCalldata({ swap, single: q.hops.length === 1, currencyIn: q.sell.token, currencyOut: q.buy.token, amountIn: q.amountIn, minOut, deadline });
     return { to: UNISWAP.universalRouter as `0x${string}`, data, value: 0n, description: `Swap ${q.amountInText} ${q.sell.symbol} for at least ${formatFixed(minOut, q.buy.decimals)} ${q.buy.symbol}` };
+  }
+
+  /** Every pool on Robinhood Chain that trades `stock` against USDG, WETH or ETH: from the engine when there is one
+   *  (it also lists Uniswap v4 and Parity pools), else from the exchanges' factories on chain. Each venue is checked
+   *  again here: a listed stock against the real USDG, WETH or ETH, and a v4 pool's id worked out from its own key. */
+  async venues(stock: string): Promise<Venue[]> {
+    const a = this.resolve(stock);
+    if (a.kind !== "stock") throw new Error(`${a.symbol} is not a stock token`);
+    if (!this.engineUrl) return venuesOnChain(this.client, [a]);
+    const list = await this.engine<Venue[]>(`/venues?stock=${a.symbol}`);
+    return list.flatMap((v): Venue[] => {
+      if (v.key) {
+        const again = v4Venue(v.key, v.kind === "parity" ? v.key.hooks : null);
+        return again && again.id === v.id.toLowerCase() && again.stock === a.token ? [again] : [];
+      }
+      const side = v.stockIs0 ? pairSides(v.stock, v.quoteToken) : pairSides(v.quoteToken, v.stock);
+      if (!side || side.stock.token !== a.token) return [];
+      const uni = v.kind === "uniswap-v2" || v.kind === "uniswap-v3";
+      return [{ ...v, id: v.id.toLowerCase(), stock: side.stock.token, symbol: side.stock.symbol, quote: side.quote, quoteToken: side.quoteToken, routable: uni }];
+    });
+  }
+
+  /** The real-price router: buy or sell `amount` of `stock` (USDG or ETH on the other side), quoted on every pool
+   *  that trades it, each measured against the real price, and the best route picked (a split only when clearly
+   *  better). `amount` is what the trader sells: USDG or ETH for a buy, the stock for a sell. */
+  async bestRoute(args: { side: RouteSide; stock: string; with?: RouteWith; amount: string; maxCostBps?: number; venues?: Venue[] }): Promise<BestRoute> {
+    const stock = this.resolve(args.stock);
+    const venues = args.venues ?? (await this.venues(stock.symbol));
+    const now = await this.chainTime().catch(() => Math.floor(Date.now() / 1000));
+    return findBestRoute(this.client, { side: args.side, stock, with: args.with ?? "USDG", amount: args.amount, venues, now, maxCostBps: args.maxCostBps });
+  }
+
+  /** The Universal Router transaction for a route: the swaps, the router fee and the rest to the sender, with a
+   *  minimum of the quote less `slippageBps`. ETH is sent as the call's value. Throws when the route is blocked. */
+  prepareBestRoute(r: BestRoute, o: { slippageBps?: number; deadlineSeconds?: number; now?: number } = {}): TxRequest {
+    if (r.blocked) throw new Error(r.blocked);
+    const minOut = routeMinOut(r, o.slippageBps ?? 50);
+    const deadline = BigInt((o.now ?? Math.floor(Date.now() / 1000)) + (o.deadlineSeconds ?? 900));
+    const { data, value } = buildRouteCalldata({ legs: r.legs, side: r.side, eth: r.with === "ETH", stock: r.stock.token, minOut, deadline });
+    const where = r.legs.map((l) => l.venue.name).filter((n, i, x) => x.indexOf(n) === i).join(" and ");
+    return { to: UNISWAP.universalRouter as `0x${string}`, data, value, description: `${r.side === "buy" ? "Buy" : "Sell"} ${r.side === "buy" ? `${r.stock.symbol} with ${r.amountInText} ${r.sell.symbol}` : `${r.amountInText} ${r.stock.symbol}`} on ${where}, for at least ${formatFixed(minOut, r.buy.decimals)} ${r.buy.symbol}` };
   }
 
   /** The chain's own time: the latest block's timestamp. Deadlines are measured against it. */
