@@ -2,7 +2,7 @@
 
 MCP server for [Parity](https://paritymarket.fun), the exchange for Robinhood stock tokens on Robinhood Chain.
 
-Any MCP client can read the market clock, the fee, pools, prices and the rate tape, try swaps in practice mode, and prepare a swap. It never holds a key: a prepared swap comes back unsigned, for the user's own wallet.
+Any MCP client can read the market clock, the fee, pools, prices and the rate tape, see every pool on Robinhood Chain against the real price, find the best route for a stock token, try swaps in practice mode, and prepare a swap. It never holds a key: a prepared swap comes back unsigned, for the user's own wallet.
 
 ```json
 {

@@ -59,7 +59,7 @@ describe("parity MCP server", () => {
   it("lists its tools", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "quote", "rate_tape"]);
+    expect(names).toEqual(["best_route", "fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_route", "prepare_swap", "price_gap_board", "quote", "rate_tape"]);
   });
   it("reads the clock: Saturday noon in New York is the weekend", async () => {
     const c = await connect();
@@ -108,6 +108,50 @@ describe("parity MCP server", () => {
     expect(none.isError).toBe(true);
     expect((none.content as { text: string }[])[0]!.text).toMatch(/no replay for 2026-12-14 yet/);
   });
+  it("routes at the real price, shows every pool against it and prepares one unsigned transaction", async () => {
+    const V3 = { id: "0x" + "a1".repeat(20), kind: "uniswap-v3", name: "Uniswap v3", label: "Uniswap v3, 0.05%", stock: nvda.token, symbol: "NVDA", quote: "USDG", quoteToken: usdg.token, stockIs0: false, fee: 500, tickSpacing: 10, routable: true };
+    const AERO = { ...V3, id: "0x" + "ae".repeat(20), kind: "aero", name: "Aero", label: "Aero, 0.05%", routable: false };
+    const now = Math.floor(Date.now() / 1000);
+    const routeFetch = (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/api/venues") return new Response(JSON.stringify([V3, AERO]));
+      if (u.pathname === "/api/board") return new Response(JSON.stringify({ at: now, block: 9, rows: [{ symbol: "NVDA", widestBps: 12, venues: [] }, { symbol: "SPY", widestBps: 3, venues: [] }] }));
+      return fakeFetch(url);
+    }) as typeof fetch;
+    const routeChain = {
+      ...chain,
+      getBlock: async () => ({ timestamp: BigInt(now) }),
+      multicall: async ({ contracts }: { contracts: { functionName: string; args?: unknown[] }[] }) =>
+        contracts.map((c) => {
+          if (c.functionName === "latestRoundData") return { status: "success", result: [1n, c === contracts[2] ? 100_000_000n : 13_000_000_000n, 0n, BigInt(now - 30), 1n] };
+          if (c.functionName === "oraclePaused" || c.functionName === "paused") return { status: "success", result: false };
+          // NVDA at 0.2% under the real price of $130
+          const amountIn = (c.args![0] as { amountIn: bigint }).amountIn;
+          return { status: "success", result: [(amountIn * 10n ** 18n * 998n) / (130_000_000n * 1000n), 0n, 0, 0n] };
+        }),
+    } as unknown as PublicClient;
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const parity = new Parity({ engineUrl: "http://engine.test/api", client: routeChain, fetch: routeFetch });
+    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: routeFetch }).connect(b);
+    const c = new Client({ name: "test", version: "1" });
+    await c.connect(a);
+    const r = json(await c.callTool({ name: "best_route", arguments: { side: "buy", stock: "NVDA", amount: "1300" } }));
+    expect(r.realPrice.price).toBe("130 USDG per NVDA");
+    expect(r.venues).toHaveLength(1);
+    expect(r.venues[0].vsRealPrice).toBe("+0.20%");
+    expect(r.venues[0].picked).toBe(true);
+    expect(r.notRouted[0].pool).toBe("Aero, 0.05%");
+    expect(r.amountOut).toBe("9.97002 NVDA"); // 9.98 less the 0.10% router fee
+    expect(r.blocked).toBeNull();
+    const p = json(await c.callTool({ name: "prepare_route", arguments: { side: "buy", stock: "NVDA", amount: "1300", trader: "0x1111111111111111111111111111111111111111" } }));
+    expect(p.transactions).toHaveLength(3); // two approvals and the routed swap
+    expect(p.transactions[2].to).toBe("0x204faca1764b154221e35c0d20abb3c525710498");
+    expect(p.transactions[2].value).toBe("0");
+    expect(p.minOut).toBe("9.9201699"); // less 0.5% slippage, rounded down
+    const board = json(await c.callTool({ name: "price_gap_board", arguments: { stock: "spy" } }));
+    expect(board.rows.map((x: { symbol: string }) => x.symbol)).toEqual(["SPY"]);
+  });
+
   it("says why it cannot answer", async () => {
     const c = await connect();
     const r = await c.callTool({ name: "quote", arguments: { sell: "USDG", buy: "TSLA", amount: "1" } });

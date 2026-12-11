@@ -2,7 +2,7 @@
 // quote and prepare a swap, never sign or send one. Practice mode trades a practice balance kept for the session.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, computeFee, readClock, type PracticeMarket } from "parity-sdk";
+import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, ROUTER_FEE_BIPS, computeFee, formatFixed, readClock, routeMinOut, type BestRoute, type PracticeMarket } from "parity-sdk";
 
 export interface ServerOptions {
   engineUrl?: string; // the engine's API root, e.g. https://<engine host>/api
@@ -14,6 +14,28 @@ export interface ServerOptions {
 const SESSIONS = ["closed", "overnight", "pre", "regular", "after"] as const;
 const text = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2) }] });
 const fail = (m: string) => ({ content: [{ type: "text" as const, text: m }], isError: true });
+const pct = (bps: number | null) => (bps === null ? null : `${bps >= 0 ? "+" : ""}${(bps / 100).toFixed(2)}%`);
+
+/** A route as an agent reads it: the real price, every pool against it, and the pick. */
+function routeJson(r: BestRoute) {
+  const out = (x: bigint) => formatFixed(x, r.buy.decimals);
+  return {
+    side: r.side,
+    stock: r.stock.symbol,
+    sell: `${r.amountInText} ${r.sell.symbol}`,
+    realPrice: r.real ? { price: `${r.real.price} ${r.with} per ${r.stock.symbol}`, source: r.real.source, updatedAt: r.real.updatedAt, fresh: r.real.fresh } : null,
+    venues: r.venues.map((q) => ({ pool: q.venue.label, quote: q.venue.quote, id: q.venue.id, amountOut: q.amountOut > 0n ? out(q.amountOut) : null, price: q.price, vsRealPrice: pct(q.vsRealBps), picked: r.legs.some((l) => l.venue.id === q.venue.id) })),
+    notRouted: r.shown.map((v) => ({ pool: v.label, quote: v.quote, id: v.id, why: v.key ? "a v4 hook the router does not use" : "not reachable through the Universal Router" })),
+    route: r.legs.map((l) => ({ pool: l.venue.label, share: `${l.share * 10}%`, amountIn: formatFixed(l.amountIn, r.sell.decimals), amountOut: out(l.amountOut) })),
+    split: r.split,
+    splitGain: r.split ? pct(r.splitGainBps) : null,
+    routerFee: `${out(r.routerFee)} ${r.buy.symbol} (${(ROUTER_FEE_BIPS / 100).toFixed(2)}%)`,
+    amountOut: `${r.amountOutText} ${r.buy.symbol}`,
+    price: r.price,
+    vsRealPrice: pct(r.vsRealBps),
+    blocked: r.blocked,
+  };
+}
 
 export function createServer(o: ServerOptions = {}): McpServer {
   const engineUrl = (o.engineUrl ?? process.env.PARITY_ENGINE_URL ?? "").replace(/\/$/, "");
@@ -30,7 +52,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   };
   const market = async (): Promise<PracticeMarket> => Practice.marketFromState(await engine("/state"));
 
-  const server = new McpServer({ name: "parity", version: "0.1.0" });
+  const server = new McpServer({ name: "parity", version: "0.2.0" });
 
   server.registerTool(
     "market_clock",
@@ -128,6 +150,72 @@ export function createServer(o: ServerOptions = {}): McpServer {
         const approvals = await parity.approvals(trader as `0x${string}`, q.sell.token, q.amountIn);
         const swap = parity.prepareSwap(q, { slippageBps: slippageBps ?? 50 });
         return text({ chainId: 4663, transactions: [...approvals, swap].map((t) => ({ to: t.to, data: t.data, value: t.value.toString(), description: t.description })), amountOut: q.amountOutText, minOut: Parity.minOut(q, slippageBps ?? 50).toString() });
+      } catch (e) {
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  const routeInput = {
+    side: z.enum(["buy", "sell"]).describe("buy the stock token, or sell it"),
+    stock: z.string().describe("ticker or address of a listed stock token, e.g. NVDA"),
+    with: z.enum(["USDG", "ETH"]).optional().describe("the other side of the trade (default USDG)"),
+    amount: z.string().regex(/^\d+(\.\d+)?$/).describe("what you sell, as a decimal string: USDG or ETH for a buy, the stock for a sell"),
+  };
+
+  server.registerTool(
+    "best_route",
+    {
+      title: "Best route at the real price",
+      description: "Quote buying or selling a listed stock token against USDG or ETH on every pool on Robinhood Chain the Parity router can use (Uniswap v2, v3 and v4, and Parity's own pools), each one's effective price measured against the real price from the stock's price feed, and the route picked: the best price, split across pools only when that is clearly better. Pools on other exchanges are listed as not routed. Includes the router fee.",
+      inputSchema: routeInput,
+    },
+    async (a) => {
+      try {
+        return text(routeJson(await parity.bestRoute({ side: a.side, stock: a.stock, with: a.with ?? "USDG", amount: a.amount })));
+      } catch (e) {
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  server.registerTool(
+    "prepare_route",
+    {
+      title: "Prepare a routed swap",
+      description: "Find the best route (as best_route), then build the unsigned transactions: any approvals still needed (the token to Permit2, Permit2 to the Universal Router; none when paying with ETH) and one Universal Router call that swaps, pays the router fee and sends the rest to the signer with a minimum. Nothing is signed or sent; the trader's wallet signs them in order.",
+      inputSchema: {
+        ...routeInput,
+        trader: z.string().regex(/^0x[0-9a-fA-F]{40}$/).describe("the address that will sign and swap"),
+        slippageBps: z.number().int().min(1).max(500).optional().describe("allowed slippage in basis points (default 50)"),
+      },
+    },
+    async (a) => {
+      try {
+        const r = await parity.bestRoute({ side: a.side, stock: a.stock, with: a.with ?? "USDG", amount: a.amount });
+        if (r.blocked) return fail(r.blocked);
+        const slip = a.slippageBps ?? 50;
+        const approvals = r.sell.symbol === "ETH" ? [] : await parity.approvals(a.trader as `0x${string}`, r.sell.token, r.amountIn);
+        const swap = parity.prepareBestRoute(r, { slippageBps: slip, now: await parity.chainTime().catch(() => undefined) });
+        return text({ chainId: 4663, route: routeJson(r), transactions: [...approvals, swap].map((t) => ({ to: t.to, data: t.data, value: t.value.toString(), description: t.description })), minOut: formatFixed(routeMinOut(r, slip), r.buy.decimals) });
+      } catch (e) {
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  server.registerTool(
+    "price_gap_board",
+    {
+      title: "Premium and discount board",
+      description: "Every listed stock token's real price and how far above or below it each exchange pool on Robinhood Chain trades right now (pools with at least $5,000 within 2% of their price), widest gaps first, with the time of the reading.",
+      inputSchema: { stock: z.string().optional().describe("one ticker, e.g. NVDA; every stock when absent") },
+    },
+    async ({ stock }) => {
+      try {
+        const b = await engine<{ at: number | null; rows: { symbol: string }[] }>("/board");
+        const rows = stock ? b.rows.filter((r) => r.symbol === stock.toUpperCase()) : b.rows;
+        return text({ ...b, atIso: b.at ? new Date(b.at * 1000).toISOString() : null, rows });
       } catch (e) {
         return fail((e as Error).message);
       }
