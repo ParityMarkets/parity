@@ -15,7 +15,7 @@ export default function PoolsPage() {
         <PageHead
           kicker="Pools"
           title="Every pool, at the real price."
-          sub="The real price is the Chainlink feed. The gap is how far the pool has drifted from it. The fees are what a small buy or sell would pay right now."
+          sub="The real price is the price feed. The gap is how far the pool has drifted from it. The fees are what a small buy or sell would pay right now."
         />
         <Boundary label="Pool totals"><PoolStats /></Boundary>
         <div className="section tight"><Boundary label="The pool list"><PoolsTable /></Boundary></div>

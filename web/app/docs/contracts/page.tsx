@@ -15,7 +15,7 @@ export default async function ContractsDoc() {
   const c = s.contracts;
   const parity: [string, string | null, string][] = [
     ["ParityHook", c.hook, "The fee on every swap, real tokens only, pauses."],
-    ["AssetRegistry", c.registry, "The listed tokens and their Chainlink feeds."],
+    ["AssetRegistry", c.registry, "The listed tokens and their price feeds."],
     ["MarketClock", c.clock, "Sessions, calendar, earnings windows."],
     ["ParityTimelock", c.timelock, "Owns every contract above; every change waits out its delay."],
     ["ParityLock", c.lock, "Locks the Parity token for voting power."],
@@ -60,14 +60,14 @@ export default async function ContractsDoc() {
 
       <h2>Listed tokens and their feeds</h2>
       <table>
-        <thead><tr><th>Token</th><th>Contract</th><th>Chainlink feed</th></tr></thead>
+        <thead><tr><th>Token</th><th>Contract</th><th>price feed</th></tr></thead>
         <tbody>
           {ASSETS.map((a) => (
             <tr key={a.token}><td>{a.symbol}</td><td><Addr a={a.token} /></td><td><Addr a={a.feed} /></td></tr>
           ))}
         </tbody>
       </table>
-      <p>Each address was read from Robinhood&apos;s asset list, Robinhood Chain&apos;s contract page, Chainlink&apos;s feed directory or Uniswap&apos;s deployment list, and checked on chain.</p>
+      <p>Each address was read from Robinhood&apos;s asset list, Robinhood Chain&apos;s contract page, the official price feed directory or Uniswap&apos;s deployment list, and checked on chain.</p>
     </>
   );
 }

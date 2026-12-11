@@ -81,7 +81,7 @@ export default function LiquidityPage() {
             </figure>
             <Facts className="narrow">
               <Fact name="Deposit" fig="shares">Both tokens go in, in the ratio of what the vault holds, so a deposit can never take value from the holders already there.</Fact>
-              <Fact name="The range" fig="either side">The position spans about {VAULT.range} either side of the real price that Chainlink reports.</Fact>
+              <Fact name="The range" fig="either side">The position spans about {VAULT.range} either side of the real price.</Fact>
               <Fact name="Re-centre" fig="by a keeper">A keeper moves the range once the price has left it, or drifted {VAULT.drift} to its edge. At most once every {VAULT.cooldown}.</Fact>
               <Fact name="Oracle check" fig={`within ${VAULT.deviation}`}>A move only runs when the feed can be trusted and the pool trades within {VAULT.deviation} of it. A stale or pushed pool can never choose the new range.</Fact>
               <Fact name="Withdraw" fig="never paused">Your share of the position and of anything waiting idle, in both tokens, whenever you ask.</Fact>
@@ -89,7 +89,7 @@ export default function LiquidityPage() {
           </div>
         </Part>
 
-        <Part n="03" k="Kept for LPs" title="What stale prices paid you, counted from real swaps." sub="Every gap fee and guard that a swap paid to liquidity providers is added up, in USDG at the Chainlink price of the moment. It is a count of what the hook charged, never an estimate of what another pool would have lost.">
+        <Part n="03" k="Kept for LPs" title="What stale prices paid you, counted from real swaps." sub="Every gap fee and guard that a swap paid to liquidity providers is added up, in USDG at the real price of the moment. It is a count of what the hook charged, never an estimate of what another pool would have lost.">
           <Boundary label="Kept for liquidity providers"><KeptLine /></Boundary>
           <div className="sp-gap" />
           <Facts>

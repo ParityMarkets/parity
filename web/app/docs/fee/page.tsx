@@ -13,7 +13,7 @@ export default function FeeDoc() {
 
       <h2>Inputs</h2>
       <ul>
-        <li><b>Real price</b>: the stock&apos;s Chainlink feed divided by the quote token&apos;s (USDG or ETH). Robinhood&apos;s feeds include the token&apos;s multiplier, so splits and dividends do not show up as a gap.</li>
+        <li><b>Real price</b>: the stock&apos;s price feed divided by the quote token&apos;s (USDG or ETH). Robinhood&apos;s feeds include the token&apos;s multiplier, so splits and dividends do not show up as a gap.</li>
         <li><b>Session</b> from the market clock, and whether an earnings window is open.</li>
         <li><b>Gap</b>: how far the pool&apos;s price is from the real price, in the stock&apos;s own price.</li>
         <li><b>Direction</b>: whether the swap moves the pool toward the real price (it takes a stale price) or away.</li>

@@ -13,7 +13,7 @@ export default function Risk() {
       <p>Parity&apos;s contracts, Uniswap v4, Permit2 and the tokens themselves are code. Code can have bugs that lose funds. Parity&apos;s contracts were reviewed by the people who wrote them; that is not the same as an independent audit.</p>
 
       <h2>Price feeds</h2>
-      <p>The fee depends on Chainlink price feeds. A feed only publishes when the price moves by its threshold or its heartbeat passes, so it can be up to that threshold away from the market. A feed can be late, paused or wrong. While the market is closed the feeds hold their last price. When a feed cannot be trusted the hook charges a higher fault fee; when a stock&apos;s feed is paused, swaps in its pools stop.</p>
+      <p>The fee depends on real price feeds. A feed only publishes when the price moves by its threshold or its heartbeat passes, so it can be up to that threshold away from the market. A feed can be late, paused or wrong. While the market is closed the feeds hold their last price. When a feed cannot be trusted the hook charges a higher fault fee; when a stock&apos;s feed is paused, swaps in its pools stop.</p>
 
       <h2>Stock tokens</h2>
       <ul>

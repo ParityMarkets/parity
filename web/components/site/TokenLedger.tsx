@@ -2,7 +2,7 @@
 import { ASSETS, EXPLORER, type ListedAsset } from "parity-sdk";
 import { useLive } from "../Live";
 
-const feeds = (a: ListedAsset) => (a.kind === "quote" ? "Chainlink USD feed, all week" : a.closedFeed ? "Chainlink 24/5 feed and a 24/7 feed" : "Chainlink 24/5 feed");
+const feeds = (a: ListedAsset) => (a.kind === "quote" ? "USD price feed, all week" : a.closedFeed ? "24/5 price feed and a 24/7 feed" : "24/5 price feed");
 
 function Row({ a, status }: { a: ListedAsset; status: string }) {
   return (

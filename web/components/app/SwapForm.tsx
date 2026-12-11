@@ -236,7 +236,7 @@ export function SwapForm() {
           </>
         ) : (
           <>
-            <p>{shut ? "Every quote shows" : "Enter an amount. The quote shows"} the real price from Chainlink, the pool&apos;s price, the gap between them and every part of the fee, before anything is signed.</p>
+            <p>{shut ? "Every quote shows" : "Enter an amount. The quote shows"} the real price, the pool&apos;s price, the gap between them and every part of the fee, before anything is signed.</p>
             <div style={{ marginTop: 24 }}><SessionSchedule /></div>
           </>
         )}

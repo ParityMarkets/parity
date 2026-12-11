@@ -66,7 +66,7 @@ export const ROUTES: [string, string][] = [
   ["GET /api/pools", "Every pool with real price, pool price, gap and the fee each way now."],
   ["GET /api/pools/:id", "One pool, its last swaps and its gap over 24 hours."],
   ["GET /api/pools/:id/swaps", "Up to 200 recent swaps of a pool, with the fee each paid."],
-  ["GET /api/kept?range=all|week|closure", "Kept for LPs, per pool and in total: the gap fees and guards LPs were paid by swaps outside regular hours or at a stale price, in USDG at the Chainlink price of each swap, with the count, the largest swap, the share of all LP fees and a split by session."],
+  ["GET /api/kept?range=all|week|closure", "Kept for LPs, per pool and in total: the gap fees and guards LPs were paid by swaps outside regular hours or at a stale price, in USDG at the real price of each swap, with the count, the largest swap, the share of all LP fees and a split by session."],
   ["GET /api/pools/:id/kept?range=...", "The same for one pool."],
   ["GET /api/pools/:id/gaps", "The pool's market closures with a written replay, newest first, and the one still to come."],
   ["GET /api/pools/:id/gaps/:date", "One closure, by the New York date of its close: the real price at the close and the open, the pool's drift, every swap, the kept total, the gap at the open and the time back within the band."],

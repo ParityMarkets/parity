@@ -33,7 +33,7 @@ export function PracticeApp() {
   if (!freshAt && !state.updatedAt) {
     return (
       <>
-        <Empty label="Engine" title="Prices are not reachable">Practice mode trades at the live prices the Parity engine reads from Chainlink, and the engine is not answering right now. This page reconnects on its own.</Empty>
+        <Empty label="Engine" title="Prices are not reachable">Practice mode trades at the live prices the Parity engine reads from the price feeds, and the engine is not answering right now. This page reconnects on its own.</Empty>
         <div className="section">
           <SecHead title="The fee a practice swap pays" note="New York time" />
           <SessionSchedule />

@@ -18,7 +18,7 @@ export function WorkedSwap() {
   const { f, mean, flatKeeps, parityKeeps, cut } = workedSwap();
   const size = fixed(SIZE.toString(), 0);
   const steps: { h: string; p: string; n: string }[] = [
-    { h: "The real price", n: "Chainlink", p: "Before the swap the hook divides the stock's Chainlink feed by the USDG feed. That is the price the real market just opened at." },
+    { h: "The real price", n: "Price feed", p: "Before the swap the hook divides the stock's price feed by the USDG feed. That is the price the real market just opened at." },
     { h: "The clock", n: "Open", p: "The market clock reads the regular session, from the block's own timestamp. No guard applies in open hours." },
     { h: "The gap", n: pips(GAP), p: `The pool still quotes Friday's price, ${pips(GAP)} under the real one. The buy moves the pool toward the real price, so it is the swap that takes the stale price.` },
     { h: "Along the swap", n: pips(mean), p: `The swap starts ${pips(GAP)} away and ends at the real price. On average it buys ${pips(mean)} under it.` },

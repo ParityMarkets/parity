@@ -22,7 +22,7 @@ export default function FeePage() {
     <SitePageFrame
       href="/fee"
       title={<>The fee that knows what <em>hour</em> it is.</>}
-      sub="Parity is a Uniswap v4 hook. Before each swap it reads the real price from Chainlink and a market clock, then sets the fee for that one swap. A fair trade keeps the low fee. A trade that takes a stale price pays for the gap it takes."
+      sub="Parity is a Uniswap v4 hook. Before each swap it reads the real stock price and a market clock, then sets the fee for that one swap. A fair trade keeps the low fee. A trade that takes a stale price pays for the gap it takes."
       onward={[{ href: "/problem" }, { href: "/liquidity" }, { href: "/docs/fee", k: "Docs", title: "Fee reference", line: "Every setting, its bound in the code and the reason for the number." }]}
       closing="A fair swap pays the low fee. A stale price pays the pool."
     >
@@ -38,7 +38,7 @@ export default function FeePage() {
           <div className="duo">
             <ClockPanel />
             <Facts className="narrow">
-              <Fact name="The real price" fig="Chainlink">The stock&apos;s Chainlink feed divided by the USDG feed. Robinhood&apos;s feeds already carry the token&apos;s multiplier, so a split or a dividend never looks like a gap.</Fact>
+              <Fact name="The real price" fig="price feed">The stock&apos;s price feed divided by the USDG feed. Robinhood&apos;s feeds already carry the token&apos;s multiplier, so a split or a dividend never looks like a gap.</Fact>
               <Fact name="The clock" fig="5 sessions">Open, pre-market, after hours, overnight or closed, worked out on chain from the block&apos;s own timestamp and the exchange calendar. It can never be late or missing.</Fact>
               <Fact name="The gap" fig="pool vs real">How far the pool&apos;s price stands from the real price, and whether this swap moves the pool toward it or away from it.</Fact>
               <Fact name="Where the swap ends" fig="liquidity">Estimated from the liquidity in range and the size of the swap, so the fee covers the whole path and not only its first step.</Fact>
@@ -48,7 +48,7 @@ export default function FeePage() {
 
         <Part n="02" k="Every session" title="What the clock reads, and what a swap pays." sub={`A swap close to the real price pays ${pips(P.lowFee)} whatever the hour. The last column is what the hook adds, and only to a swap that takes a stale price or pushes the pool more than ${pips(P.bandPips)} away from the real one.`}>
           <SessionLedger />
-          <p className="note">On a half day the regular session ends at 13:00 and after hours at 17:00. While the market is closed, GOOGL, NVDA, SNDK and TSLA are priced from a Chainlink 24/7 feed when it is fresh, and their guard is {pips(P.guardWithReference)}.</p>
+          <p className="note">On a half day the regular session ends at 13:00 and after hours at 17:00. While the market is closed, GOOGL, NVDA, SNDK and TSLA are priced from a 24/7 price feed when it is fresh, and their guard is {pips(P.guardWithReference)}.</p>
         </Part>
 
         <Part n="03" k="The week" title="Seven days of guard, drawn from the clock." sub="The line is the guard a swap pays for pushing the pool away from the real price, two days back and five ahead. It is flat at nothing while the market is open and climbs through a weekend." />

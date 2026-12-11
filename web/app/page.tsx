@@ -56,7 +56,7 @@ export default function Home() {
               <div className="kicker mono" data-r=""><b>02</b><i></i>The fee</div>
               <h2 data-r="" style={d(1)}>Low when the price is true. Sized to the gap when it is not.</h2>
             </div>
-            <p className="sub" data-r="" style={d(2)}>Parity is a Uniswap v4 hook. Before each swap it reads the real price from Chainlink and checks a market clock. A fair trade keeps the low fee. A trade that takes a stale price pays for the gap it takes.</p>
+            <p className="sub" data-r="" style={d(2)}>Parity is a Uniswap v4 hook. Before each swap it reads the real stock price and checks a market clock. A fair trade keeps the low fee. A trade that takes a stale price pays for the gap it takes.</p>
           </div>
           <div className="fee">
             <StatesTable />
@@ -72,7 +72,7 @@ export default function Home() {
           <div>
             <div className="kicker mono" data-r=""><b>03</b><i></i>Real tokens only</div>
             <h2 data-r="" style={d(1)}>If it is not the real stock token, it does not list.</h2>
-            <p className="sub" data-r="" style={d(2)}>Parity lists Robinhood&apos;s own stock tokens with a Chainlink feed, paired with real USDG, and nothing else. The check lives in the hook, so a lookalike token cannot open a pool.</p>
+            <p className="sub" data-r="" style={d(2)}>Parity lists Robinhood&apos;s own stock tokens with a live price feed, paired with real USDG, and nothing else. The check lives in the hook, so a lookalike token cannot open a pool.</p>
           </div>
           <Boundary label="The token list"><Tokens /></Boundary>
           <div className="tok-more"><FullPage href="/tokens">Every token with its contract address</FullPage></div>

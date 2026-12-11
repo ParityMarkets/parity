@@ -64,7 +64,7 @@ export function PoolsTable({ compact = false }: { compact?: boolean }) {
           </tbody>
         </table>
       </div>
-      {compact ? null : <p className="hint">Kept for LPs is the gap fees and guards that swaps outside regular hours or at a stale price paid to each pool&apos;s liquidity providers, all time, in USDG at the Chainlink price of each swap. It is counted from the first such swap on.</p>}
+      {compact ? null : <p className="hint">Kept for LPs is the gap fees and guards that swaps outside regular hours or at a stale price paid to each pool&apos;s liquidity providers, all time, in USDG at the real price of each swap. It is counted from the first such swap on.</p>}
     </>
   );
 }

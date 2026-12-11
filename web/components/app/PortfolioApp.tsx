@@ -44,7 +44,7 @@ export function PortfolioApp() {
       <>
         <Empty label="Wallet" title="Connect a wallet to see it" action={<ConnectButton />}>Your balances of the listed tokens, your liquidity, your lock and your votes are read from Robinhood Chain for the address you connect.</Empty>
         <div className="steps">
-          <div><span className="mono">Tokens</span><h3>What you hold</h3><p>Balances of the stock tokens, USDG and WETH that Parity lists, valued at the Chainlink price.</p></div>
+          <div><span className="mono">Tokens</span><h3>What you hold</h3><p>Balances of the stock tokens, USDG and WETH that Parity lists, valued at the real price.</p></div>
           <div><span className="mono">Liquidity</span><h3>Where it works</h3><p>Your own positions and your vault shares in Parity pools, with what each holds now.</p></div>
           <div><span className="mono">Lock and votes</span><h3>What it earned</h3><p>Your lock, your votes this epoch, and the voter fees and bribes you can claim.</p></div>
         </div>
@@ -66,14 +66,14 @@ export function PortfolioApp() {
     <>
       {err ? <p className="err">{err}</p> : null}
       <div className="stats">
-        <div className="stat"><span>Listed tokens held</span><b>{b ? usd(formatFixed(total, 2)) : "-"}</b><small>at the Chainlink price</small></div>
+        <div className="stat"><span>Listed tokens held</span><b>{b ? usd(formatFixed(total, 2)) : "-"}</b><small>at the real price</small></div>
         <div className="stat"><span>Liquidity positions</span><b>{a ? a.positions.length + a.vaults.length : "-"}</b><small>in Parity pools and vaults</small></div>
         <div className="stat"><span>Locked</span><b>{a?.lock ? price(a.lock.amount) : "-"}</b><small>{a?.lock ? `until ${dateShort(a.lock.end)}` : "no lock"}</small></div>
         <div className="stat"><span>To claim</span><b>{a ? a.claimable.length : "-"}</b><small>voter fees and bribes</small></div>
       </div>
 
       <div className="section">
-        <SecHead title="Tokens" note="At the Chainlink price" />
+        <SecHead title="Tokens" note="At the real price" />
         {!b ? (err ? null : <Loading>Reading balances from Robinhood Chain</Loading>) : rows.length ? (
           <div className="tbl-wrap">
             <table className="tbl">

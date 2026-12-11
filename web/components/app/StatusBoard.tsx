@@ -95,7 +95,7 @@ export function StatusBoard() {
       </div>
 
       <div className="section">
-        <SecHead title="Price feeds" note="Chainlink" />
+        <SecHead title="Price feeds" />
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Asset</th><th>Feed</th><th className="r">Updated</th><th className="r">Age in live time</th><th className="r">Fresh</th></tr></thead>

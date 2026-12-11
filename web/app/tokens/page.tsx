@@ -17,14 +17,14 @@ export default function TokensPage() {
     <SitePageFrame
       href="/tokens"
       title="If it is not the real stock token, it does not list."
-      sub="Parity lists Robinhood's own stock tokens that have a Chainlink price feed, paired with real USDG. The list is kept by contract address, on chain, and the hook checks it before a pool can open."
+      sub="Parity lists Robinhood's own stock tokens that have a live price feed, paired with real USDG. The list is kept by contract address, on chain, and the hook checks it before a pool can open."
       onward={[{ href: "/fee" }, { href: "/liquidity" }, { href: "/docs/contracts", k: "Docs", title: "Contracts", line: "Every contract, who can change what, and the verified addresses." }]}
       closing="Real tokens, the real price, any hour."
     >
       <Col>
         <div className="stats">
           <div className="stat"><span>Stock tokens</span><b>{stocks.length}</b><small>Issued by Robinhood</small></div>
-          <div className="stat"><span>Priced by</span><b className="w">Chainlink</b><small>One USD feed per token</small></div>
+          <div className="stat"><span>Priced by</span><b className="w">Live feeds</b><small>One USD price feed per token</small></div>
           <div className="stat"><span>With a 24/7 feed</span><b>{closed.length}</b><small>{closed.map((a) => a.symbol).join(", ").replace(/, ([^,]*)$/, " and $1")}</small></div>
           <div className="stat"><span>Chain</span><b>{CHAIN_ID}</b><small>Robinhood Chain</small></div>
         </div>
@@ -44,7 +44,7 @@ export default function TokensPage() {
         <Part n="03" k="Listing" title="How a token gets listed." sub="Nobody can add a token on their own, and nothing is added in a hurry.">
           <Facts>
             <Fact name="Robinhood issues it" fig="01">The token appears in Robinhood&apos;s own asset list for Robinhood Chain. That list is where every address here was read from.</Fact>
-            <Fact name="It has a price feed" fig="02">Chainlink publishes a USD feed for the stock on Robinhood Chain. Without a feed the hook has no real price to read, so there is nothing to list.</Fact>
+            <Fact name="It has a price feed" fig="02">A USD price feed is published for the stock on Robinhood Chain. Without a feed the hook has no real price to read, so there is nothing to list.</Fact>
             <Fact name="The address is checked" fig="03">The token must have code on chain, with the symbol and decimals expected. How each address was verified is written down in the repository.</Fact>
             <Fact name="The timelock lists it" fig="04">The listing is queued in public and runs 48 hours later. The registry refuses a token without code, and a feed that does not answer with a positive price.</Fact>
             <Fact name="A pool can open" fig="05">From then on the hook accepts a pool of that token against USDG. Delisting takes the same road, through the same delay.</Fact>

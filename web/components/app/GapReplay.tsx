@@ -97,7 +97,7 @@ export function ReplayChart({ r }: { r: Replay }) {
         <span className="rp-y lo num">{price(String(lo))}</span>
       </div>
       <figcaption className="replay-key mono">
-        <span><i className="k-ref" />Real price, Chainlink</span>
+        <span><i className="k-ref" />Real price</span>
         <span><i className="k-pool" />Pool price</span>
         <span><i className="k-band" />Band, {pips(r.bandPips)} each side</span>
         <span><i className="k-mark" />A swap; amber paid LPs a gap fee or guard</span>
@@ -137,7 +137,7 @@ export function ReplayTimeline({ r }: { r: Replay }) {
         <div className="tl-body">
           <b>The close</b>
           <p className="num">Real price {price(r.close.refPrice)}, pool {price(r.close.poolPrice)} {r.quote}</p>
-          {r.close.refUpdatedAt ? <p className="tl-meta">Chainlink price of {nyStamp(r.close.refUpdatedAt)}</p> : null}
+          {r.close.refUpdatedAt ? <p className="tl-meta">real price of {nyStamp(r.close.refUpdatedAt)}</p> : null}
         </div>
         <span className="tl-amt" />
       </li>
@@ -232,9 +232,9 @@ export function ReplayMethod({ r }: { r: Replay }) {
     <div className="section">
       <SecHead title="How these numbers are read" />
       <div className="replay-note">
-        <p>The real price is the Chainlink feed the hook reads, at the last block before each moment. The pool price is the price after each swap, from the PoolManager&apos;s own swap events.</p>
-        <p>Kept for LPs is the part of each swap&apos;s LP fee above the low fee, that is the gap fee and the guard, valued in USDG at the Chainlink price of that swap. It counts swaps outside regular hours, and swaps after the open that paid a gap fee, up to the swap that brought the pool back within the band. The voter share is not included.</p>
-        {r.unpriced ? <p>{r.unpriced} {r.unpriced === 1 ? "swap had" : "swaps had"} no Chainlink price at its moment and {r.unpriced === 1 ? "is" : "are"} in no total.</p> : null}
+        <p>The real price is the price feed the hook reads, at the last block before each moment. The pool price is the price after each swap, from the PoolManager&apos;s own swap events.</p>
+        <p>Kept for LPs is the part of each swap&apos;s LP fee above the low fee, that is the gap fee and the guard, valued in USDG at the real price of that swap. It counts swaps outside regular hours, and swaps after the open that paid a gap fee, up to the swap that brought the pool back within the band. The voter share is not included.</p>
+        {r.unpriced ? <p>{r.unpriced} {r.unpriced === 1 ? "swap had" : "swaps had"} no real price at its moment and {r.unpriced === 1 ? "is" : "are"} in no total.</p> : null}
         <p>This replay was written once, after the closure ended, and does not change. <Link href={`/pools/${r.poolId}/gaps`}>Every closure of this pool <Arrow /></Link></p>
       </div>
     </div>

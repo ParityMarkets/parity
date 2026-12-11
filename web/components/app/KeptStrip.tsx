@@ -32,7 +32,7 @@ export function KeptStrip({ poolId, stock, kept, last }: { poolId: string; stock
       <div className="section">
         {head}
         <Empty label="Counting" title="Counted from the first stale-price swap" action={<Link className="btn btn-g btn-s" href={gaps}>Every closure <Arrow /></Link>}>
-          When this pool trades outside regular hours, or at a price the market has moved past, the gap fees and guards those swaps pay to its liquidity providers are added up here, in USDG at the Chainlink price of each swap.
+          When this pool trades outside regular hours, or at a price the market has moved past, the gap fees and guards those swaps pay to its liquidity providers are added up here, in USDG at the real price of each swap.
         </Empty>
         {lastLink ? <div className="kept-foot">{lastLink}</div> : null}
       </div>
@@ -53,8 +53,8 @@ export function KeptStrip({ poolId, stock, kept, last }: { poolId: string; stock
         <Link className="btn-t" href={gaps}>Every closure <Arrow /></Link>
       </div>
       <p className="hint">
-        The part of each LP fee above the low fee, that is the gap fee and the guard, valued in USDG at the Chainlink price of that swap. The voter share is not included.
-        {kept.unpriced ? ` ${kept.unpriced} ${kept.unpriced === 1 ? "swap had" : "swaps had"} no Chainlink price at its moment and ${kept.unpriced === 1 ? "is" : "are"} in no total.` : ""}
+        The part of each LP fee above the low fee, that is the gap fee and the guard, valued in USDG at the real price of that swap. The voter share is not included.
+        {kept.unpriced ? ` ${kept.unpriced} ${kept.unpriced === 1 ? "swap had" : "swaps had"} no real price at its moment and ${kept.unpriced === 1 ? "is" : "are"} in no total.` : ""}
       </p>
     </div>
   );

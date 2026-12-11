@@ -68,7 +68,7 @@ export function PoolDetail({ id, initial, kept, lastClosure }: Props) {
   return (
     <>
       <div className="stats">
-        <div className="stat"><span>Real price</span><b>{price(live.refPrice)}</b><small>{live.refSource === "closed-feed" ? "24/7 reference feed" : "Chainlink feed"}{live.feedUpdatedAt ? `, ${ago(live.feedUpdatedAt)}` : ""}</small></div>
+        <div className="stat"><span>Real price</span><b>{price(live.refPrice)}</b><small>{live.refSource === "closed-feed" ? "24/7 reference feed" : "price feed"}{live.feedUpdatedAt ? `, ${ago(live.feedUpdatedAt)}` : ""}</small></div>
         <div className="stat"><span>Pool price</span><b>{price(live.poolPrice)}</b><small>{live.quote} per {live.stock}</small></div>
         <div className="stat"><span>Gap</span><b className={live.gapPips !== null && live.gapPips > 5000 ? "down" : undefined}>{pips(live.gapPips)}</b><small>{live.gapSide === "above" ? "pool above the real price" : live.gapSide === "below" ? "pool below the real price" : "at the real price"}</small></div>
         <div className="stat"><span>Liquidity</span><b>{compactUsd(live.tvlUsd)}</b><small>{compactUsd(live.volume24hUsd)} traded in 24h</small></div>

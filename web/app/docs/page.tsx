@@ -10,7 +10,7 @@ export default function Docs() {
     <>
       <div className="kicker mono"><i></i>Docs</div>
       <h1>How Parity works</h1>
-      <p>Parity is a Uniswap v4 hook on Robinhood Chain for Robinhood&apos;s stock tokens, paired with USDG. Before every swap it reads the real price from Chainlink and the New York market clock, and sets the fee for that swap.</p>
+      <p>Parity is a Uniswap v4 hook on Robinhood Chain for Robinhood&apos;s stock tokens, paired with USDG. Before every swap it reads the real stock price and the New York market clock, and sets the fee for that swap.</p>
 
       <h2>The short version</h2>
       <ul>
