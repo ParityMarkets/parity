@@ -1,15 +1,21 @@
 {
   "name": "parity-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed client for Parity on Robinhood Chain: market clock, fee model, quotes, swaps, pools, votes.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
@@ -21,5 +27,18 @@
   "devDependencies": {
     "typescript": "5.9.3",
     "vitest": "4.1.12"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ParityMarkets/parity.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://paritymarket.fun/docs/sdk",
+  "keywords": [
+    "parity",
+    "robinhood-chain",
+    "stock-tokens",
+    "dex",
+    "sdk"
+  ]
 }

@@ -106,7 +106,7 @@ flowchart LR
   ENG[engine<br/>indexer · rate tape · keepers · API] --> Chain
   WEB[web<br/>site and app] --> ENG
   SDK[parity-sdk] --> Chain
-  MCP[parity-mcp] --> SDK
+  MCP[parity-markets-mcp] --> SDK
   WEB --> SDK
 ```
 
@@ -170,7 +170,7 @@ parity/
 │   └── src/              indexer, oracle and clock readers, rate tape, keepers, JSON API and stream
 ├── packages/
 │   ├── sdk/              parity-sdk: clock, fee model, quotes, swaps, liquidity, practice mode
-│   └── mcp/              parity-mcp: MCP server for AI agents
+│   └── mcp/              parity-markets-mcp: MCP server for AI agents
 ├── web/                  Next.js site and app
 ├── scripts/              ABI sync and the full mainnet-fork rehearsal
 └── docs/
@@ -217,8 +217,20 @@ without sending anything.
 
 ## AI agents (MCP)
 
-`parity-mcp` lets any MCP client read Parity and prepare swaps. It never holds a key: transactions come back
+`parity-markets-mcp` lets any MCP client read Parity and prepare swaps. It never holds a key: transactions come back
 unsigned for the user's own wallet.
+
+```json
+{
+  "mcpServers": {
+    "parity": {
+      "command": "npx",
+      "args": ["-y", "parity-markets-mcp"],
+      "env": { "PARITY_ENGINE_URL": "https://paritymarket.fun/api/engine" }
+    }
+  }
+}
+```
 
 | Tool | Does |
 |---|---|

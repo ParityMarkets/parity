@@ -1,25 +1,48 @@
 {
-  "name": "parity-mcp",
+  "name": "parity-markets-mcp",
   "version": "0.1.0",
-  "description": "MCP server for Parity on Robinhood Chain: market clock, rate tape, pools, quotes, swap preparation and practice mode for AI agents.",
+  "description": "MCP server for Parity, the exchange for Robinhood stock tokens: read the market clock, the fee, pools and prices, and prepare unsigned swaps.",
   "license": "MIT",
   "type": "module",
-  "bin": { "parity-mcp": "./src/main.ts" },
+  "bin": {
+    "parity-markets-mcp": "./dist/main.js"
+  },
   "scripts": {
-    "start": "tsx src/main.ts",
+    "start": "node dist/main.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "parity-sdk": "*",
-    "tsx": "4.23.15",
+    "parity-sdk": "^0.1.0",
     "viem": "2.58.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "5.9.3",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "tsx": "4.23.15"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ParityMarkets/parity.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://paritymarket.fun/docs/mcp",
+  "keywords": [
+    "parity",
+    "mcp",
+    "robinhood-chain",
+    "stock-tokens",
+    "dex"
+  ],
+  "engines": {
+    "node": ">=20"
   }
 }

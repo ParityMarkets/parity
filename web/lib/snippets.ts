@@ -41,7 +41,7 @@ export const CONFIG = `{
   "mcpServers": {
     "parity": {
       "command": "npx",
-      "args": ["tsx", "packages/mcp/src/main.ts"],
+      "args": ["-y", "parity-markets-mcp"],
       "env": { "PARITY_ENGINE_URL": "https://paritymarket.fun/api/engine" }
     }
   }
