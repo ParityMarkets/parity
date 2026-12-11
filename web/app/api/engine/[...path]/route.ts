@@ -1,7 +1,7 @@
 // The browser's way to the engine. Only these read-only paths pass; everything else is a 404.
 import { ENGINE_URL } from "@/lib/engine";
 
-const ALLOWED = /^(state|health|status|clock|assets|tape|stream|epochs|lookalikes|vaults|lp|kept|pools(\/0x[0-9a-fA-F]{64}(\/swaps|\/kept|\/gaps(\/\d{4}-\d{2}-\d{2})?)?)?|account\/0x[0-9a-fA-F]{40}|epochs\/\d{1,6})$/;
+const ALLOWED = /^(state|health|status|clock|assets|tape|stream|epochs|lookalikes|vaults|lp|kept|board|venues|pools(\/0x[0-9a-fA-F]{64}(\/swaps|\/kept|\/gaps(\/\d{4}-\d{2}-\d{2})?)?)?|account\/0x[0-9a-fA-F]{40}|epochs\/\d{1,6})$/;
 
 export const dynamic = "force-dynamic";
 

@@ -49,7 +49,7 @@ const get = async (p) => {
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
 
 const POOL = "/pools/0x" + "ab".repeat(32);
-const PAGES = ["/", "/app", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/clock", "/docs/contracts", "/docs/sdk", "/docs/mcp", "/docs/api", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/regions"];
+const PAGES = ["/", "/app", "/route", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/clock", "/docs/contracts", "/docs/sdk", "/docs/mcp", "/docs/api", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/regions"];
 // each homepage section and the page that tells it in full: [route, homepage section id, words of its page head]
 const SITE_PAGES = [
   ["/problem", "problem", "The token trades all week"],
@@ -99,7 +99,7 @@ test("the header links point to the pages, and the open page is marked", async (
   }
   // the app keeps its own sections in the header
   const app = block((await get("/pools")).html, '<nav class="nav"');
-  assert.deepEqual(hrefs(app), ["/app", "/pools", "/vote", "/tape", "/practice", "/portfolio", "/docs"]);
+  assert.deepEqual(hrefs(app), ["/app", "/route", "/board", "/pools", "/vote", "/tape", "/practice", "/portfolio", "/docs"]);
 });
 
 test("every site page has its own head, share card, links onward, closing call and footer entry", async () => {
@@ -218,6 +218,20 @@ test("the engine proxy passes only read-only paths", async () => {
   const j = await ok.json();
   assert.equal(j.pools.length, 1);
   assert.equal((await fetch(SITE_URL + "/api/engine/state", { method: "POST" })).status, 405);
+});
+
+test("the price board and the router are in the app's nav, the footer and the engine proxy", async () => {
+  for (const p of ["/route", "/board"]) {
+    const { html } = await get(p);
+    const nav = block(html, '<nav class="nav"');
+    assert.ok(new RegExp(`<a [^>]*class="on"[^>]*href="${p}"|<a [^>]*href="${p}"[^>]*class="on"`).test(nav), `${p} is marked in the nav`);
+    assert.ok(html.slice(html.indexOf("<footer")).includes(`href="${p}"`), `the footer lacks ${p}`);
+    assert.equal((html.match(/<h1/g) || []).length, 1, `${p} has one h1`);
+    assert.ok(!/chainl[i]nk/i.test(seen(html)), `${p} names the feed provider`);
+  }
+  const b = await (await fetch(SITE_URL + "/api/engine/board")).json();
+  assert.equal(b.rows[0].symbol, "NVDA");
+  assert.equal((await fetch(SITE_URL + "/api/engine/venues?stock=NVDA")).status, 200);
 });
 
 test("the phone menu and theme pre-paint script are present", async () => {

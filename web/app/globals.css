@@ -1050,3 +1050,87 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
 .tok-addr a{text-transform:none;letter-spacing:.02em}
 
 .tok-buy{margin:0 0 36px}
+/* ---------- the price board and the router ---------- */
+/* the board: one row per stock, its pools placed on a line through the real price (right: dearer, left: cheaper) */
+.gb-stats{margin-bottom:26px}
+.gb-legend{margin:0 0 22px;font-size:10.5px}
+.gb-legend .l-a i,.gb-legend .l-b i{width:9px;height:9px;border:0;border-radius:50%;background:var(--amber)}
+.gb-legend .l-b i{background:var(--fg)}
+.gb-legend .l-band i{width:22px;height:10px;border:0;border-radius:2px;background:var(--wash);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 35%,transparent)}
+.gb{border-top:1px solid var(--rule)}
+.gb-head,.gb-row summary{display:grid;grid-template-columns:150px 112px minmax(0,1fr) 92px 76px;gap:24px;align-items:center}
+.gb-head{padding:12px 0 10px;color:var(--muted);font-size:10.5px}
+.gb-scale{display:flex;justify-content:space-between}
+.gb-scale em{font-style:normal}
+.gb-head>span:nth-child(4){text-align:right}
+.gb-row{border-top:1px solid var(--line);border-bottom:0}
+.gb-row summary{list-style:none;cursor:pointer;padding:15px 0;font-family:var(--sans);font-size:15px;line-height:1.4;transition:background .3s}
+.gb-row summary:hover{color:inherit}
+.gb-row summary::-webkit-details-marker{display:none}
+.gb-row summary:hover{background:var(--tint)}
+.gb-sym{min-width:0}
+.gb-sym b{display:block;font-family:var(--mono);font-weight:500;font-size:15px;letter-spacing:.01em}
+.gb-sym small{display:block;color:var(--faint);font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gb-real{font-size:14px;white-space:nowrap}
+.gb-real small,.gb-wide small{color:var(--faint);font-size:10.5px;letter-spacing:.06em;margin-left:6px}
+.gb-wide{text-align:right;font-size:14.5px;white-space:nowrap}
+.gb-wide small{display:block;margin:2px 0 0}
+.gb-go{justify-self:end;display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:6px 0;border-bottom:1px solid transparent;transition:color .3s,border-color .3s}
+.gb-go svg{width:12px;height:12px;transition:transform .4s var(--ease)}
+.gb-go:hover{color:var(--fg);border-bottom-color:var(--amber)}
+.gb-go:hover svg{transform:translateX(3px)}
+.gs{position:relative;height:30px;min-width:0}
+.gs::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.gs-band{position:absolute;top:7px;bottom:7px;background:var(--wash);border-radius:3px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 22%,transparent)}
+.gs-mid{position:absolute;left:50%;top:1px;bottom:1px;width:1px;background:var(--fg)}
+.gs i{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:var(--fg);opacity:.82;transition:left 1.2s var(--ease)}
+.gs i.a{background:var(--amber);opacity:1}
+.gs i::before,.gs i::after{content:none}
+.gs i.out{border-radius:2px}
+.gb-row.wide .gb-sym b{color:var(--amber-ink)}
+.gb-pools{margin:0 0 20px;border-top:1px solid var(--line)}
+.gb-pools .tbl td{padding-top:12px;padding-bottom:12px}
+.gb-pools .pair{font-weight:400;font-size:13.5px}
+/* the router: the real price, every pool against it, the pick */
+.route .ticket-h .seg-a{padding:2px}
+.route .ticket-h .seg-a button{height:26px;padding:0 12px}
+.rt-real{display:grid;gap:4px;padding:6px 0 16px}
+.rt-real .mono{color:var(--muted);font-size:var(--t-label)}
+.rt-real b{font-family:var(--mono);font-weight:300;font-size:clamp(34px,3.4vw,46px);line-height:1.05;letter-spacing:-.05em}
+.rt-real b small{font-size:13px;letter-spacing:.02em;color:var(--muted);margin-left:8px}
+.rt-real>small{color:var(--faint);font-size:13.5px}
+.vq-list{border-top:1px solid var(--rule)}
+.vq{display:grid;grid-template-columns:minmax(0,1.35fr) 76px 70px minmax(70px,1fr) 52px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.vq-h{padding:9px 0 8px;color:var(--muted);font-size:10px}
+.vq-h span{white-space:nowrap}
+.vq-h span:nth-child(2),.vq-h span:nth-child(3){text-align:right}
+.vq-scale{display:flex;justify-content:space-between}
+.vq-scale em{font-style:normal}
+.vq-n{min-width:0;line-height:1.3}
+.vq-n small{display:block;color:var(--faint);font-size:11.5px}
+.vq-p,.vq-g{text-align:right;font-size:13.5px;white-space:nowrap}
+.vq-bar{position:relative;height:14px}
+.vq-bar::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.vq-bar .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--fg)}
+.vq-bar .fill{position:absolute;top:4px;height:6px;border-radius:2px;background:var(--fg);opacity:.5}
+.vq-bar .fill.a{background:var(--amber);opacity:1}
+.vq-pick{font-size:10.5px;text-align:right;color:var(--amber-ink)}
+.vq.on .vq-n{font-weight:500}
+.vq.on{box-shadow:inset 2px 0 0 var(--amber);padding-left:10px}
+.vq.off{opacity:.55}
+.route .receipt .btn-t{margin-top:18px}
+@media (max-width:760px){
+  .gb-head{display:none}
+  .gb-row summary{grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:16px 0}
+  .gs{grid-column:1/-1;order:3}
+  .gb-real{order:4}
+  .gb-go{order:5}
+  .gb-wide{order:2}
+}
+@media (max-width:600px){
+  .vq{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px}
+  .vq-bar{grid-column:1/-1;order:5}
+  .vq-pick{display:none}
+  .vq-h{display:none}
+  .vq.on .vq-n::after{content:"Picked";display:inline-block;margin-left:8px;font-family:var(--mono);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--amber-ink)}
+}

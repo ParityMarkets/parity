@@ -91,3 +91,13 @@ export function ago(ts: number | null | undefined, now = Math.floor(Date.now() /
   if (s < 60) return `${s}s ago`;
   return duration(s) + " ago";
 }
+
+/** A signed distance from the real price in basis points, as "+0.12%" or "-0.40%". */
+export function gapText(bps: number): string {
+  return `${bps > 0 ? "+" : bps < 0 ? "-" : ""}${(Math.abs(bps) / 100).toFixed(2)}%`;
+}
+
+/** Names joined in plain English: "A", "A and B", "A, B and C". */
+export function andList(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}

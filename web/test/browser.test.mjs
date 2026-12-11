@@ -16,7 +16,7 @@ const skip = !hasChrome();
 let stub, site, chrome;
 
 const POOL = "/pools/0x" + "ab".repeat(32);
-export const PAGES = ["/", "/app", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/api", "/legal/terms", "/nope"];
+export const PAGES = ["/", "/app", "/route", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/api", "/legal/terms", "/nope"];
 // each homepage section told in full on a page of its own
 const SITE_PAGES = ["/problem", "/fee", "/tokens", "/lock-and-vote", "/liquidity", "/builders", "/faq"];
 const PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -42,7 +42,7 @@ after(async () => {
   stub?.server.close();
 });
 
-async function visit(path, { phone, dark, probe }) {
+async function visit(path, { phone, dark, probe, width = 390 }) {
   const page = await chrome.page();
   const problems = [];
   const off = chrome.on((m) => {
@@ -51,7 +51,7 @@ async function visit(path, { phone, dark, probe }) {
     if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") problems.push("console: " + m.params.args.map((a) => a.value ?? a.description).join(" "));
     if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !/status of 404|_next\/hmr/.test(m.params.entry.text)) problems.push("log: " + m.params.entry.text + " " + (m.params.entry.url || ""));
   });
-  await page.send("Emulation.setDeviceMetricsOverride", phone ? { width: 390, height: 844, deviceScaleFactor: 3, mobile: true } : { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setDeviceMetricsOverride", phone ? { width, height: 844, deviceScaleFactor: 3, mobile: true } : { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   if (phone) {
     await page.send("Emulation.setUserAgentOverride", { userAgent: PHONE_UA });
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -133,6 +133,31 @@ for (const phone of [true, false]) {
         assert.equal(r.probe.hidden, 0, `${where}: something in view never faded in`);
         assert.deepEqual(r.probe.wide, [], `${where}: something runs past the right edge`);
         assert.ok(r.probe.final, `${where}: no closing call`);
+      }
+    }
+  });
+}
+
+// the price board and the router on the narrowest phone the site is built for, and on a desktop
+for (const width of [375, 1280]) {
+  test(`${width}px: the price board and the router fit, both themes`, { skip }, async () => {
+    const phone = width < 600;
+    for (const path of ["/board", "/route"]) {
+      for (const dark of [false, true]) {
+        const r = await visit(path, { phone, dark, width, probe: `new Promise((r)=>setTimeout(r,1200)).then(()=>({rows:document.querySelectorAll('.gb-row').length,marks:document.querySelectorAll('.gs i').length,open:!!document.querySelector('.gb-row[open] .gb-pools'),ticket:!!document.querySelector('.route .ticket'),wide:[...document.querySelectorAll('main *')].filter((e)=>e instanceof HTMLElement&&e.getBoundingClientRect().right>innerWidth+1&&!e.closest('pre,.tbl-wrap')).map((e)=>e.className||e.tagName)}))` });
+        const where = `${path} ${width}px ${dark ? "dark" : "light"}`;
+        assert.deepEqual(r.problems, [], `${where}: ${r.problems.join(" | ")}`);
+        assert.ok(r.sw <= r.iw + 1, `${where} scrolls sideways: ${r.sw} > ${r.iw}`);
+        assert.deepEqual(r.probe.wide, [], `${where}: something runs past the right edge`);
+        const m = r.text.match(BROKEN);
+        assert.equal(m, null, `${where} shows ${m && m[0]}`);
+        if (path === "/board") {
+          assert.equal(r.probe.rows, 2, `${where}: one row per stock with pools`);
+          assert.equal(r.probe.marks, 4, `${where}: one mark per pool`);
+          assert.ok(r.probe.open, `${where}: the widest row opens on its pools`);
+          assert.match(r.text, /widest gap now/i);
+          assert.match(r.text, /\+0\.62%/);
+        } else assert.ok(r.probe.ticket, `${where}: the ticket`);
       }
     }
   });

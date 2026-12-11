@@ -16,6 +16,22 @@ const week = await parity.kept("week");            // kept for LPs this week, pe
 const closures = await parity.gaps(poolId);         // the pool's closures, newest first
 const replay = await parity.gap(poolId, "2026-12-11"); // one closure, from the close to the open`;
 
+export const ROUTE = `import { Parity } from "parity-sdk";
+
+const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
+
+// every pool that trades NVDA against USDG, each set against the real price, and the best route
+const route = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000" });
+route.real?.price;  // the real price, USDG per NVDA
+route.venues;       // each pool: amount out, effective price, vsRealBps (above the real price is positive)
+route.legs;         // the pick: one pool, or a split when that clearly gives more
+route.amountOutText; // after the 0.10% router fee
+route.blocked;      // why it must not be sent, or null
+
+const approvals = await parity.approvals(trader, route.sell.token, route.amountIn); // none when paying with ETH
+const swap = parity.prepareBestRoute(route, { slippageBps: 50 }); // one Universal Router call
+// send approvals, then swap, from the trader's wallet`;
+
 export const CLOCK = `import { readClock, computeFee } from "parity-sdk";
 
 const c = readClock(Math.floor(Date.now() / 1000));
@@ -53,6 +69,9 @@ export const TOOLS: [string, string][] = [
   ["rate_tape", "The latest changes of each pool's gap and fees."],
   ["quote", "Amount out, route and every part of the fee for a swap."],
   ["prepare_swap", "Unsigned transactions for the approvals and the swap, with a minimum out."],
+  ["best_route", "Every pool that trades a stock against USDG or ETH, each against the real price, and the route picked."],
+  ["prepare_route", "Unsigned transactions for the best route: approvals, then one Universal Router call with a minimum out."],
+  ["price_gap_board", "Each stock's real price and how far above or below it every pool trades now."],
   ["fee_model", "The fee formula on chosen inputs."],
   ["kept_for_lps", "What stale-price swaps paid liquidity providers, per pool and in total, by range."],
   ["gap_replay", "A pool's market closures, or one closure replayed from the close to the open."],
@@ -70,6 +89,8 @@ export const ROUTES: [string, string][] = [
   ["GET /api/pools/:id/kept?range=...", "The same for one pool."],
   ["GET /api/pools/:id/gaps", "The pool's market closures with a written replay, newest first, and the one still to come."],
   ["GET /api/pools/:id/gaps/:date", "One closure, by the New York date of its close: the real price at the close and the open, the pool's drift, every swap, the kept total, the gap at the open and the time back within the band."],
+  ["GET /api/board", "The price board: every listed stock's real price and how far above or below it each pool on Robinhood Chain trades now, with its depth within 2%, widest gaps first, and the time of the reading. Refreshed every 30 seconds."],
+  ["GET /api/venues?stock=NVDA", "The pools the router quotes for a stock: Uniswap v2, v3 and v4, Parity, and the other exchanges, each with its key and depth, deepest first."],
   ["GET /api/tape", "The last 100 rate tape ticks."],
   ["GET /api/stream", "Server-sent events: a tick whenever a pool's gap or fee changes, and a state event on each refresh."],
   ["GET /api/clock", "The market clock now."],

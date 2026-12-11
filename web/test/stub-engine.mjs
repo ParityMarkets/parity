@@ -89,6 +89,19 @@ const summary = (range) => {
   return { range, from: null, to: NOW, closure: null, throughBlock: 1000, throughTs: NOW, total: f, pools: [{ poolId: POOL_ID, pair: "NVDA/USDG", ...f }] };
 };
 
+// the price board: two stocks, one with pools on both sides of the real price, one with a single pool
+const bv = (id, kind, name, label, quote, price, gapBps, depthUsd, routable = true) => ({ venue: { id, kind, name, label, quote, routable }, price, priceUsdg: price, gapBps, depthUsd });
+export const BOARD = {
+  at: NOW, block: 1000, session: "regular", minDepthUsd: "5000", venuesTracked: 4,
+  rows: [
+    { symbol: "NVDA", name: "NVIDIA", token: "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", realPrice: "130.08", realSource: "feed", feedUpdatedAt: NOW - 120, fresh: true, paused: false, widestBps: 62.4,
+      venues: [bv("0x" + "a1".repeat(20), "uniswap-v4", "Uniswap v4", "Uniswap v4, 0.3%", "USDG", "130.89", 62.4, "34407.11"), bv("0x" + "a2".repeat(20), "aero", "Aero", "Aero, 0.05%", "USDG", "130.03", -4.1, "380757.20", false), bv("0x" + "a3".repeat(20), "uniswap-v3", "Uniswap v3", "Uniswap v3, 0.05%", "USDG", "130.02", -4.6, "1540473.00")] },
+    { symbol: "SPY", name: "SPDR S&P 500 ETF", token: "0x117cc2133c37b721f49de2a7a74833232b3b4c0c", realPrice: "709.55", realSource: "feed", feedUpdatedAt: NOW - 300, fresh: true, paused: false, widestBps: 8.2,
+      venues: [bv("0x" + "b1".repeat(20), "uniswap-v4", "Uniswap v4", "Uniswap v4, 0.05%", "USDG", "710.13", 8.2, "752832.50")] },
+    { symbol: "IONQ", name: "IonQ", token: "0x558378e000d634a36593e338ebacdd6207640efe", realPrice: "41.2", realSource: "feed", feedUpdatedAt: NOW - 300, fresh: true, paused: false, widestBps: 0, venues: [] },
+  ],
+};
+
 export function startStub(port = 0) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
@@ -107,6 +120,8 @@ export function startStub(port = 0) {
     if (url.pathname === `/api/pools/${POOL_ID}`) return json({ pool: STATE.pools[0], swaps: [], history: [] });
     if (url.pathname.startsWith("/api/pools/0x")) return json({ pool: null, swaps: [], history: [] });
     if (url.pathname === "/api/tape") return json({ ticks: [] });
+    if (url.pathname === "/api/board") return json(BOARD);
+    if (url.pathname === "/api/venues") return json([]);
     if (url.pathname === "/api/lp") {
       const w = { lpFeesUsd: "25.2", gapFeesUsd: "3.36", guardFeesUsd: "0", volumeUsd: "48000", swaps: 12, staleSwaps: 2 };
       return json({ pools: [{ poolId: POOL_ID, pair: "NVDA/USDG", liquidity: "1000000", tvlUsd: "250000", vault: null, day: w, week: w, all: w }] });

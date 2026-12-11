@@ -173,3 +173,34 @@ export interface AccountView {
   votes: { poolId: string; pair: string; votes: string }[];
   claimable: { kind: "fees" | "bribes"; epoch: number; poolId: string; pair: string; token: string; symbol: string; amount: string }[];
 }
+
+/** One pool on the premium and discount board (engine GET /api/board). */
+export interface BoardVenue {
+  venue: { id: string; kind: string; name: string; label: string; quote: "USDG" | "WETH" | "ETH"; routable: boolean };
+  price: string; // quote per stock in the pool's own quote token
+  priceUsdg: string; // the same, in USDG at the real rate
+  gapBps: number; // the pool's price over the real price, signed
+  depthUsd: string; // what the pool holds within 2% of its price
+}
+
+export interface BoardRow {
+  symbol: string;
+  name: string;
+  token: string;
+  realPrice: string | null;
+  realSource: "feed" | "closed-feed" | "none";
+  feedUpdatedAt: number | null;
+  fresh: boolean;
+  paused: boolean;
+  widestBps: number;
+  venues: BoardVenue[];
+}
+
+export interface Board {
+  at: number | null; // chain time of the reading
+  block: number | null;
+  session: string | null;
+  minDepthUsd: string | null;
+  venuesTracked: number;
+  rows: BoardRow[];
+}
