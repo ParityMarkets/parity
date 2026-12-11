@@ -28,6 +28,7 @@ export default function TokenPage() {
           <div className="tok-addr">
             <div><span className="mono">Token</span><p>{TOKEN ? <a className="mono" href={`${EXPLORER}/token/${TOKEN}`} target="_blank" rel="noreferrer">{TOKEN}</a> : "Shown here once it is live"}</p></div>
             <div><span className="mono">Burn pot</span><p>{POT ? <a className="mono" href={`${EXPLORER}/address/${POT}`} target="_blank" rel="noreferrer">{POT}</a> : "Not set"}</p></div>
+            <div><span className="mono">Buy</span><p>{SITE.tokenBuyUrl ? <a href={SITE.tokenBuyUrl} target="_blank" rel="noopener">${SYM} on Pons</a> : "Shown here once it is live"}</p></div>
             <div><span className="mono">Chain</span><p>Robinhood Chain</p></div>
           </div>
         </div>

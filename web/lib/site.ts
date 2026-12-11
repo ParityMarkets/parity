@@ -14,6 +14,8 @@ export const SITE = {
   x: process.env.NEXT_PUBLIC_X_URL || "",
   // the Parity token's ticker is set at launch and read at runtime; the site never hard-codes it
   tokenSymbol: process.env.NEXT_PUBLIC_TOKEN_SYMBOL || "",
+  // where the token trades: its page on the launchpad it launched on, empty until the token is live
+  tokenBuyUrl: process.env.NEXT_PUBLIC_PARITY_TOKEN ? `https://ponsfamily.com/launchpad/${process.env.NEXT_PUBLIC_PARITY_TOKEN}` : "",
 } as const;
 
 /** The hero background. One value, one place.
