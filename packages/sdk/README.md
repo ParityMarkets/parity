@@ -16,6 +16,15 @@ quote.hops[0].fee;     // low, gap, guard, launch and reversal parts, from the h
 const approvals = await parity.approvals(trader, quote.sell.token, quote.amountIn);
 const tx = parity.prepareSwap(quote, { slippageBps: 50 }); // { to, data, value } for the Universal Router
 
+// the swap guard: checked and simulated before a wallet opens, with the fault fee shield in the minimum
+const guard = await parity.guard(quote, { trader, slippageBps: 50 });
+guard.ok;          // false: the swap would revert (guard.simulation.reason says why)
+guard.checks;      // market, feed, sequencer, gap, impact, funds, fee
+guard.fee;         // the normal fee, or the fault fee with its reason
+guard.tx;          // the swap carrying guard.minOut; guard.approvals come first
+await parity.recheck(guard);   // the same transaction on the newest block, while the wallet is open
+await parity.receipt(hash);    // after: amounts, the fee charged, the price against the real price at that block
+
 await parity.kept("week");                 // kept for LPs this week, per pool and in total, in USDG
 await parity.gaps(poolId);                 // the pool's market closures, newest first
 await parity.gap(poolId, "2026-12-11");    // one closure, replayed from the close to the open
@@ -35,6 +44,8 @@ await p.swap({ sell: "USDG", buy: "SPY", amount: "1000" });
 | `readClock`, `sessionAt`, `liveSecondsBetween`, `CALENDAR` | the market clock, identical to `MarketClock.sol` |
 | `computeFee`, `DEFAULT_FEE_PARAMS` | the fee formula, identical to `FeeMath.sol` |
 | `Parity` | pools and rates (engine), kept for LPs and gap replays (engine), quotes (chain), swap and approval transactions |
+| `Parity.guard`, `Parity.recheck`, `shieldFloor`, `explainFault`, `simulateSwap` | the swap guard: the check list, the fee explained, the exact transaction simulated, the fault fee shield |
+| `Parity.receipt`, `buildReceipt`, `swapsFromLogs` | a swap's receipt from the logs of its block |
 | `Parity.bestRoute`, `findBestRoute`, `buildRouteCalldata` | the real-price router across Uniswap v2, v3 and v4 and Parity pools, with the router fee (`ROUTER_FEE_BIPS`) |
 | `discoverFactoryVenues`, `readVenueStates`, `v4Venue` | the pools that trade the listed stocks on every exchange, their prices and depth |
 | `buildMint`, `buildRemove`, `rangeFor` | PositionManager liquidity |
