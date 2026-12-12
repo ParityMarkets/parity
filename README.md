@@ -255,6 +255,7 @@ unsigned for the user's own wallet.
 | `rate_tape` | Recent fees per swap |
 | `fee_model` | The fee a swap would pay right now, part by part |
 | `quote`, `prepare_swap` | A quote, then an unsigned swap transaction |
+| `swap_guard` | A swap checked before signing: the checks, the fee and why, the simulated amount, the fault fee shield |
 | `price_gap_board` | Each stock's real price and how far above or below it every pool trades now |
 | `practice_swap`, `practice_balance` | Try a swap with practice funds |
 | `kept_for_lps`, `gap_replay` | What stale-price traders paid LPs, and a replay of a market closure |
