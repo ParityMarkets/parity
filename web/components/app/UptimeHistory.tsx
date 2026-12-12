@@ -46,7 +46,7 @@ function Line({ r, label, slotSeconds, start }: { r: Row; label: string; slotSec
       <span className="up-name">{label}</span>
       <span className="up-dots" role="img" aria-label={`${label}: ${pct(r.uptime)} over the last 24 hours`}>
         {r.slots.map((s, i) => (
-          <i key={i} className={s === null ? "none" : s >= 0.999 ? "ok" : s > 0 ? "part" : "bad"} title={`${hhmm(start + i * slotSeconds)} to ${hhmm(start + (i + 1) * slotSeconds)} UTC: ${s === null ? "not recorded" : pct(s)}`} />
+          <i key={i} className={s === null ? "u-none" : s >= 0.999 ? "u-ok" : s > 0 ? "u-part" : "u-bad"} title={`${hhmm(start + i * slotSeconds)} to ${hhmm(start + (i + 1) * slotSeconds)} UTC: ${s === null ? "not recorded" : pct(s)}`} />
         ))}
       </span>
       <b className="up-pct num">{pct(r.uptime)}</b>
@@ -88,7 +88,7 @@ export function UptimeHistory() {
         {keepers.map((r) => <Line key={r.name} r={r} label={LABEL[r.name] ?? r.name} slotSeconds={u.slotSeconds} start={start} />)}
         {folded ? <Line r={folded} label={folded.name} slotSeconds={u.slotSeconds} start={start} /> : null}
         <div className="up-axis" aria-hidden="true"><span>{hhmm(start)} UTC</span><span>{hhmm(start + 12 * 3600)}</span><span>now</span></div>
-        <div className="up-key" aria-hidden="true"><span><i className="ok" />all checks passed</span><span><i className="part" />some failed</span><span><i className="bad" />all failed</span><span><i className="none" />not recorded</span></div>
+        <div className="up-key" aria-hidden="true"><span><i className="u-ok" />all checks passed</span><span><i className="u-part" />some failed</span><span><i className="u-bad" />all failed</span><span><i className="u-none" />not recorded</span></div>
       </div>
       {feeds.length ? (
         <details className="up-more">

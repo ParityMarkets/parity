@@ -15,6 +15,11 @@ interface Status {
   timelock?: { id: string; target: string; eta: number; data: string }[];
 }
 
+/** Why a keeper is off when that is expected, not a fault. */
+const OFF: Record<string, string> = {
+  vaults: "Waits for the first managed vault",
+};
+
 const KEEPERS: Record<string, string> = {
   vaults: "Re-centres managed vaults",
   clock: "Writes earnings windows",
@@ -67,15 +72,15 @@ export function StatusBoard() {
         <SecHead title="Keepers" note={`${s.keepers.filter((k) => k.on).length} of ${s.keepers.length} on`} />
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>Keeper</th><th>Does</th><th>State</th><th className="r">Last run</th><th className="r">Last success</th></tr></thead>
+            <thead><tr><th>Keeper</th><th className="hide-s">Does</th><th>State</th><th className="r">Last run</th><th className="r hide-s">Last success</th></tr></thead>
             <tbody>
               {s.keepers.map((k) => (
                 <tr key={k.name}>
                   <td className="pair">{k.name}</td>
-                  <td className="muted">{KEEPERS[k.name] ?? ""}</td>
-                  <td>{!k.on ? <span className="pill" style={{ marginLeft: 0 }}>Off: no key or contract set</span> : k.lastError ? <span className="pill warn" style={{ marginLeft: 0 }}>Error</span> : <span className="pill live" style={{ marginLeft: 0 }}>On</span>}</td>
+                  <td className="muted hide-s">{KEEPERS[k.name] ?? ""}</td>
+                  <td>{!k.on ? <span className="pill" style={{ marginLeft: 0 }}>{OFF[k.name] ?? "Off: no key or contract set"}</span> : k.lastError ? <span className="pill warn" style={{ marginLeft: 0 }}>Error</span> : <span className="pill live" style={{ marginLeft: 0 }}>On</span>}</td>
                   <td className="r num">{ago(k.lastRunAt)}</td>
-                  <td className="r num">{ago(k.lastOkAt)}</td>
+                  <td className="r num hide-s">{ago(k.lastOkAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -101,7 +106,7 @@ export function StatusBoard() {
         <SecHead title="Price feeds" />
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>Asset</th><th>Feed</th><th className="r">Updated</th><th className="r">Age in live time</th><th className="r">Fresh</th></tr></thead>
+            <thead><tr><th>Asset</th><th className="hide-s">Feed</th><th className="r">Updated</th><th className="r">Age in live time</th><th className="r">Fresh</th></tr></thead>
             <tbody>
               {s.feeds.map((f) => (
                 <tr key={f.feed}>
