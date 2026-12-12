@@ -4,6 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { PublicClient } from "viem";
 import { Parity, assetBySymbol, parityKey, poolIdOf } from "parity-sdk";
 import { createServer } from "../src/server.js";
+import { FakeChain, nvda as modelNvda, TRADER, usdg as modelUsdg } from "../../sdk/test/fake-chain.js";
 
 const HOOK = "0x78e39d5ac5e1b6152d09f766e89d76837fa4a8c4" as const;
 const nvda = assetBySymbol("NVDA")!;
@@ -59,7 +60,7 @@ describe("parity MCP server", () => {
   it("lists its tools", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "price_gap_board", "quote", "rate_tape"]);
+    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "price_gap_board", "quote", "rate_tape", "swap_guard"]);
   });
   it("reads the clock: Saturday noon in New York is the weekend", async () => {
     const c = await connect();
@@ -150,6 +151,48 @@ describe("parity MCP server", () => {
     expect(p.minOut).toBe("9.9201699"); // less 0.5% slippage, rounded down
     const board = json(await c.callTool({ name: "price_gap_board", arguments: { stock: "spy" } }));
     expect(board.rows.map((x: { symbol: string }) => x.symbol)).toEqual(["SPY"]);
+  });
+
+  it("guards a swap: the checks, the fee, the shield, the simulated amount and the unsigned transactions", async () => {
+    // a model pool of NVDA/USDG at $130 that charges the fee as the hook does, with a funded trader
+    const model = new FakeChain();
+    const pool = model.addPool(modelNvda, 100_000n, 13_000_000n);
+    model.balances.set(modelUsdg.token, 50_000_000_000n);
+    model.approved = false;
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const parity = new Parity({ client: model.client });
+    parity.setPools([pool.info]);
+    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: fakeFetch }).connect(b);
+    const c = new Client({ name: "test", version: "1" });
+    await c.connect(a);
+    const args = { sell: "USDG", buy: "NVDA", amount: "1000", trader: TRADER, slippageBps: 500 };
+    const g = json(await c.callTool({ name: "swap_guard", arguments: args }));
+    expect(g.ok).toBe(true);
+    expect(g.checks.map((x: { id: string }) => x.id)).toEqual(["market", "feed", "sequencer", "gap", "impact", "funds", "fee"]);
+    expect(g.fee).toMatchObject({ pips: 500, kind: "normal", text: "0.05% normal fee = 0.05% low", reasons: [] });
+    expect(g.simulation).toMatchObject({ ok: true, approvalsFirst: 2, amountOut: g.quotedOut });
+    // 5% slippage alone would let a 3% fill through: the shield raises the minimum above the fault-fee output
+    expect(g.shield).toMatchObject({ on: true, applies: true, state: "active" });
+    expect(Number(g.minOut)).toBeGreaterThan(Number(g.shield.outAtFaultFee));
+    expect(Number(g.minOut)).toBeGreaterThan(Number(g.shield.slippageMinOut));
+    expect(g.transactions).toHaveLength(3); // two approvals, then the swap with the guard's minimum
+    expect(g.transactions[2].to).toBe("0x204faca1764b154221e35c0d20abb3c525710498");
+    const off = json(await c.callTool({ name: "swap_guard", arguments: { ...args, shield: false } }));
+    expect(off.shield).toMatchObject({ on: false, applies: false });
+    expect(off.minOut).toBe(off.shield.slippageMinOut);
+    // the fault fee, with its reason
+    pool.fault = true;
+    model.feedAge.set(modelUsdg.feed, 90_000);
+    const fault = json(await c.callTool({ name: "swap_guard", arguments: args }));
+    expect(fault.fee).toMatchObject({ pips: 30_000, kind: "fault", reasons: ["the USDG price feed is stale"] });
+    expect(fault.shield.state).toBe("fault-already");
+    pool.fault = false;
+    // a swap that would revert: no transactions are handed out, and the reason is plain
+    model.balances.set(modelUsdg.token, 1n);
+    const poor = json(await c.callTool({ name: "swap_guard", arguments: args }));
+    expect(poor.ok).toBe(false);
+    expect(poor.simulation.reason).toBe("Not enough USDG in the wallet for this swap.");
+    expect(poor.transactions).toEqual([]);
   });
 
   it("says why it cannot answer", async () => {

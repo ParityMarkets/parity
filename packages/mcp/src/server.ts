@@ -1,8 +1,8 @@
 // The Parity MCP server: what the hook knows, as tools an AI agent can call. Read-only and keyless by design: it can
-// quote and prepare a swap, never sign or send one. Practice mode trades a practice balance kept for the session.
+// quote, guard and prepare a swap, never sign or send one. Practice mode trades a practice balance kept for the session.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, ROUTER_FEE_BIPS, computeFee, formatFixed, readClock, routeMinOut, type BestRoute, type PracticeMarket } from "parity-sdk";
+import { ASSETS, DEFAULT_FEE_PARAMS, KEPT_RANGES, Parity, Practice, ROUTER_FEE_BIPS, computeFee, formatFixed, readClock, routeMinOut, type BestRoute, type GuardResult, type PracticeMarket } from "parity-sdk";
 
 export interface ServerOptions {
   /** register the best_route and prepare_route tools (off by default) */
@@ -39,6 +39,29 @@ function routeJson(r: BestRoute) {
   };
 }
 
+/** The swap guard as an agent reads it: may the swap be signed, each check, the fee and why, the shield, the
+ *  simulated amount, and the unsigned transactions that carry the guard's minimum. */
+function guardJson(g: GuardResult) {
+  const q = g.quote;
+  const out = (x: bigint | null) => (x === null ? null : formatFixed(x, q.buy.decimals));
+  return {
+    ok: g.ok,
+    block: g.block,
+    sell: q.sell.symbol,
+    buy: q.buy.symbol,
+    amountIn: q.amountInText,
+    quotedOut: q.amountOutText,
+    checks: g.checks,
+    fee: { pips: g.fee.pips, kind: g.fee.kind, text: g.fee.text, reasons: g.fee.reasons.map((r) => r.text), faultFeePips: g.fee.faultFeePips, changedSinceQuote: g.fee.changed, pools: g.fee.hops },
+    shield: { on: g.shield.on, applies: g.shield.applies, state: g.shield.state, text: g.shield.text, minOut: out(g.shield.minOut), slippageMinOut: out(g.shield.slippageMinOut), shieldMinOut: out(g.shield.shieldMinOut), outAtFaultFee: out(g.shield.faultOut), roomBps: g.shield.roomBps },
+    simulation: g.simulation ? { ok: g.simulation.ok, block: g.simulation.block, amountOut: g.simulation.amountOutText, approvalsFirst: g.simulation.approvalsFirst, fees: g.simulation.fees, reason: g.simulation.reason, exact: g.simulation.exact } : null,
+    minOut: g.minOutText,
+    slippageBps: g.slippageBps,
+    chainId: 4663,
+    transactions: g.ok ? [...g.approvals, g.tx].map((t) => ({ to: t.to, data: t.data, value: t.value.toString(), description: t.description })) : [],
+  };
+}
+
 export function createServer(o: ServerOptions = {}): McpServer {
   const engineUrl = (o.engineUrl ?? process.env.PARITY_ENGINE_URL ?? "").replace(/\/$/, "");
   const parity = o.parity ?? new Parity({ engineUrl, rpcUrl: process.env.PARITY_RPC_URL });
@@ -54,7 +77,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   };
   const market = async (): Promise<PracticeMarket> => Practice.marketFromState(await engine("/state"));
 
-  const server = new McpServer({ name: "parity", version: "0.2.0" });
+  const server = new McpServer({ name: "parity", version: "0.3.0" });
 
   server.registerTool(
     "market_clock",
@@ -152,6 +175,30 @@ export function createServer(o: ServerOptions = {}): McpServer {
         const approvals = await parity.approvals(trader as `0x${string}`, q.sell.token, q.amountIn);
         const swap = parity.prepareSwap(q, { slippageBps: slippageBps ?? 50 });
         return text({ chainId: 4663, transactions: [...approvals, swap].map((t) => ({ to: t.to, data: t.data, value: t.value.toString(), description: t.description })), amountOut: q.amountOutText, minOut: Parity.minOut(q, slippageBps ?? 50).toString() });
+      } catch (e) {
+        return fail((e as Error).message);
+      }
+    },
+  );
+
+  server.registerTool(
+    "swap_guard",
+    {
+      title: "Swap guard",
+      description: "Check a swap before it is signed. Quotes it, reads the hook, the registry and the price feeds the way the hook decides, and simulates the exact transaction from the trader's address on the latest block. Returns ok (false: the swap would revert, with the plain reason), seven checks (market, price feed, sequencer, real price against pool price, price impact, balance and approval, fee), the fee explained (the normal fee, or the 3% fault fee and its reason: a stale feed, the sequencer down or the gap too wide), the exact amount out from the simulation, and the fault fee shield: a minimum out set so that a swap signed at the normal fee reverts if the fault fee starts before it lands. When ok, also returns the unsigned transactions (approvals, then the swap carrying that minimum). Nothing is signed or sent.",
+      inputSchema: {
+        sell: z.string().describe("ticker or address of the token to sell, e.g. USDG"),
+        buy: z.string().describe("ticker or address of the token to buy, e.g. NVDA"),
+        amount: z.string().regex(/^\d+(\.\d+)?$/).describe("amount to sell, as a decimal string"),
+        trader: z.string().regex(/^0x[0-9a-fA-F]{40}$/).describe("the address that will sign and swap"),
+        slippageBps: z.number().int().min(1).max(500).optional().describe("allowed slippage in basis points (default 50)"),
+        shield: z.boolean().optional().describe("the fault fee shield (default on)"),
+      },
+    },
+    async ({ sell, buy, amount, trader, slippageBps, shield }) => {
+      try {
+        const q = await parity.quote({ sell, buy, amount, trader: trader as `0x${string}` });
+        return text(guardJson(await parity.guard(q, { trader: trader as `0x${string}`, slippageBps: slippageBps ?? 50, shield: shield ?? true })));
       } catch (e) {
         return fail((e as Error).message);
       }
