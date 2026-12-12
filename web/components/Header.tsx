@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { APP_SECTIONS, SITE, SITE_PAGES } from "@/lib/site";
+import { APP_SECTIONS, ROADMAP_LINK, SITE, SITE_PAGES } from "@/lib/site";
 import { Mark } from "./Mark";
 import { BurgerIcon, GitHubIcon, MoonIcon, SunIcon, XIcon } from "./Icons";
 
@@ -27,8 +27,8 @@ export function Header() {
   const path = usePathname();
   const home = path === "/";
   // the homepage and the pages that tell its sections in full carry the site's pages; the app carries its own
-  const site = home || SITE_PAGES.some((p) => path === p.href || path.startsWith(p.href + "/"));
-  const items = site ? SITE_PAGES : APP_SECTIONS;
+  const site = home || path === ROADMAP_LINK.href || SITE_PAGES.some((p) => path === p.href || path.startsWith(p.href + "/"));
+  const items = site ? [...SITE_PAGES, ROADMAP_LINK] : APP_SECTIONS;
   const [stuck, setStuck] = useState(!home);
   const [open, setOpen] = useState(false);
 

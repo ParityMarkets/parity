@@ -61,6 +61,7 @@ const SITE_PAGES = [
   ["/faq", "faq", "Asked before the bell"],
 ];
 PAGES.push(...SITE_PAGES.map(([p]) => p));
+PAGES.push("/roadmap");
 const block = (html, open) => {
   const a = html.indexOf(open);
   assert.ok(a >= 0, `no ${open}`);
@@ -85,7 +86,7 @@ test("the header links point to the pages, and the open page is marked", async (
   for (const p of ["/", ...routes]) {
     const { html } = await get(p);
     const nav = block(html, '<nav class="nav"');
-    assert.deepEqual(hrefs(nav), routes, `${p}: the header nav`);
+    assert.deepEqual(hrefs(nav), [...routes, "/roadmap"], `${p}: the header nav, then the roadmap`);
     const menu = block(html, '<div class="mnav"');
     assert.deepEqual(hrefs(menu).filter((h) => routes.includes(h)), routes, `${p}: the phone menu`);
     assert.ok(!/href="#/.test(nav) && !/href="\/#/.test(nav), `${p}: the header still links to an anchor`);
@@ -192,6 +193,15 @@ test("the uptime history passes through the site", async () => {
   const j = await r.json();
   assert.equal(j.rows[0].kind, "engine");
   assert.equal(j.rows[0].slots.length, 96);
+});
+
+test("the roadmap shows ten phases of four steps, linked from the header and the footer", async () => {
+  const { status, html } = await get("/roadmap");
+  assert.equal(status, 200);
+  assert.equal((html.match(/class="rm-phase"/g) || []).length, 10, "ten phases");
+  assert.equal((html.match(/<ol class="rm-steps">([\s\S]*?)<\/ol>/g) || []).map((o) => (o.match(/<li/g) || []).length).join(","), Array(10).fill(4).join(","), "four steps each");
+  assert.ok(block(html, '<nav class="nav"').includes('href="/roadmap"'), "the header links the roadmap");
+  assert.ok((await get("/")).html.slice((await get("/")).html.indexOf("<footer")).includes('href="/roadmap"'), "the footer links the roadmap");
 });
 
 test("the OG card is a 1200x630 PNG and the icons exist", async () => {

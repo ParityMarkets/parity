@@ -92,7 +92,7 @@ export interface Onward {
   line?: string;
 }
 
-function OnwardLinks({ items }: { items: Onward[] }) {
+export function OnwardLinks({ items }: { items: Onward[] }) {
   return (
     <nav className="onward" aria-label="Read on">
       {items.map((o) => {

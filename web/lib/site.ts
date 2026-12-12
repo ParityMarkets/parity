@@ -64,6 +64,9 @@ export const SITE_PAGES: SitePage[] = [
 ];
 export const sitePage = (href: string): SitePage => SITE_PAGES.find((p) => p.href === href)!;
 
+/** The roadmap: a site page of its own after the seven, linked from the header and the footer. */
+export const ROADMAP_LINK: NavItem = { href: "/roadmap", label: "Roadmap" };
+
 /** Title, description and share card of one page. A page's own openGraph replaces the layout's, so the card is
  *  named here again. */
 export function pageMeta(path: string, title: string, description: string) {
@@ -89,7 +92,7 @@ export const APP_SECTIONS: NavItem[] = [
 ];
 
 export const FOOTER = [
-  { title: "Parity", links: [{ href: "/problem", label: "The problem" }, { href: "/fee", label: "The fee" }, { href: "/tokens", label: "Real tokens" }, { href: "/lock-and-vote", label: "How voting works" }, { href: "/liquidity", label: "How LPs are protected" }, { href: "/faq", label: "FAQ" }] },
+  { title: "Parity", links: [{ href: "/problem", label: "The problem" }, { href: "/fee", label: "The fee" }, { href: "/tokens", label: "Real tokens" }, { href: "/lock-and-vote", label: "How voting works" }, { href: "/liquidity", label: "How LPs are protected" }, { href: "/faq", label: "FAQ" }, { href: "/roadmap", label: "Roadmap" }] },
   { title: "Product", links: [{ href: "/app", label: "Swap" }, { href: "/board", label: "Price board" }, { href: "/pools", label: "Pools" }, { href: "/vote", label: "Lock and vote" }, { href: "/practice", label: "Practice mode" }] },
   { title: "Build", links: [{ href: "/builders", label: "For builders" }, { href: "/docs/sdk", label: "SDK" }, { href: "/docs/mcp", label: "MCP server" }, { href: "/docs/api", label: "API" }, { href: "/tape", label: "Rate tape" }, { href: "/status", label: "Status" }] },
   { title: "Legal", links: [{ href: "/legal/terms", label: "Terms" }, { href: "/legal/privacy", label: "Privacy" }, { href: "/legal/regions", label: "Regions" }, { href: "/legal/risk", label: "Risks" }] },
