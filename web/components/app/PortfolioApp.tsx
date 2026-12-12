@@ -9,11 +9,17 @@ import { publicClient } from "@/lib/chain";
 import { dateShort, price, usd } from "@/lib/format";
 import type { AccountView } from "@/lib/types";
 
-function usdValue(raw: bigint, decimals: number, p: string | null | undefined): string | null {
+/** The value in USD cents at the real price, exactly (null: no price). */
+function usdCents(raw: bigint, decimals: number, p: string | null | undefined): bigint | null {
   if (!p) return null;
   const [w = "0", f = ""] = p.split(".");
   const p18 = BigInt(w + f.slice(0, 18).padEnd(18, "0"));
-  return formatFixed((raw * p18 * 100n) / (10n ** 18n * 10n ** BigInt(decimals)), 2);
+  return (raw * p18 * 100n) / (10n ** 18n * 10n ** BigInt(decimals));
+}
+
+function usdValue(raw: bigint, decimals: number, p: string | null | undefined): string | null {
+  const c = usdCents(raw, decimals, p);
+  return c === null ? null : formatFixed(c, 2);
 }
 
 export function PortfolioApp() {
@@ -58,8 +64,8 @@ export function PortfolioApp() {
   const rows = b ? ASSETS.filter((x) => (b[x.symbol] ?? 0n) > 0n) : [];
   let total = 0n;
   for (const x of rows) {
-    const v = usdValue(b![x.symbol]!, x.decimals, prices[x.symbol]);
-    if (v) total += BigInt(v.replace(".", ""));
+    // add the cents themselves: the formatted text drops trailing zeros, so "1000" would count as 10.00
+    total += usdCents(b![x.symbol]!, x.decimals, prices[x.symbol]) ?? 0n;
   }
 
   return (
