@@ -99,6 +99,7 @@ export const ROUTES: [string, string][] = [
   ["GET /api/epochs", "This epoch's votes, voter fees and bribes per pool."],
   ["GET /api/account/:address", "An address's positions, vault shares, lock, votes and claimable rewards."],
   ["GET /api/status", "Engine, keeper and feed health."],
+  ["GET /api/uptime", "The last 24 hours of the minute-by-minute checks: uptime, a timeline and any problems for the engine, each keeper and each feed."],
 ];
 
 export const SSE = `const es = new EventSource("https://paritymarket.fun/api/engine/stream");

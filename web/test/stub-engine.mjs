@@ -116,6 +116,10 @@ export function startStub(port = 0) {
     // like the engine: a date the market did not close from (a Saturday) is not a closure
     if (g) return g[1] === POOL_ID && g[2] !== "2026-12-12" ? json({ replay: counted() && g[2] === "2026-12-11" ? REPLAY : null }) : json({ error: "not found" }, 404);
     if (url.pathname === "/api/status") return json({ ok: true, engine: { startedAt: NOW - 3600, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW - 5, chainHead: 1002, lastError: null }, keepers: [{ name: "vaults", on: true, lastRunAt: NOW - 60, lastOkAt: NOW - 60, lastError: null }, { name: "burn", on: false, lastRunAt: null, lastOkAt: null, lastError: null }], feeds: [{ symbol: "NVDA", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", updatedAt: NOW - 120, liveAge: 120, fresh: true }] });
+    if (url.pathname === "/api/uptime") {
+      const slots = Array.from({ length: 96 }, (_, i) => (i < 40 ? null : 1));
+      return json({ at: NOW, hours: 24, slotSeconds: 900, since: NOW - 56 * 900, everySeconds: 60, rows: [{ kind: "engine", name: "engine", uptime: 1, checks: 840, slots, incidents: [] }, { kind: "keeper", name: "vaults", uptime: 1, checks: 840, slots, incidents: [] }, { kind: "feed", name: "NVDA", uptime: 0.99, checks: 840, slots: slots.map((s, i) => (i === 90 ? 0.5 : s)), incidents: [{ from: NOW - 5400, to: NOW - 5000, checks: 7 }] }] });
+    }
     if (url.pathname === "/api/health") return json({ ok: true, engine: { startedAt: NOW, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW, chainHead: 1000 }, keepers: [], feeds: [] });
     if (url.pathname === `/api/pools/${POOL_ID}`) return json({ pool: STATE.pools[0], swaps: [], history: [] });
     if (url.pathname.startsWith("/api/pools/0x")) return json({ pool: null, swaps: [], history: [] });

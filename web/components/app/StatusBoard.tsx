@@ -4,6 +4,7 @@ import { useLive } from "../Live";
 import { Empty, Loading, SecHead } from "../PageHead";
 import { useClock } from "../useClock";
 import { ago, duration } from "@/lib/format";
+import { UptimeHistory } from "./UptimeHistory";
 
 interface Status {
   ok: boolean;
@@ -59,6 +60,8 @@ export function StatusBoard() {
         <div className="stat"><span>Feeds fresh</span><b>{s.feeds.filter((f) => f.fresh).length} of {s.feeds.length}</b><small>in live market time</small></div>
       </div>
       {s.engine.lastError ? <p className="err" role="alert">{s.engine.lastError}</p> : null}
+
+      <UptimeHistory />
 
       <div className="section">
         <SecHead title="Keepers" note={`${s.keepers.filter((k) => k.on).length} of ${s.keepers.length} on`} />

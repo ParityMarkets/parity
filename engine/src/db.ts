@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS keeper_runs (
   name TEXT NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, detail TEXT, tx TEXT
 );
 CREATE INDEX IF NOT EXISTS keeper_runs_name ON keeper_runs (name, at);
+-- one row a minute for the engine, each keeper that is on and each price feed: did its status check pass
+CREATE TABLE IF NOT EXISTS checks (
+  at INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (kind, name, at)
+);
+CREATE INDEX IF NOT EXISTS checks_at ON checks (at);
 -- one row per Parity swap: its phase of the market day, the fee split into the low fee and the extra (gap fee plus
 -- guard), the LP part of both in the token paid in and in USDG at the Chainlink price of that swap (null: no price)
 CREATE TABLE IF NOT EXISTS swap_kept (

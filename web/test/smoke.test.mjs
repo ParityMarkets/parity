@@ -186,6 +186,14 @@ test("every page renders with the chrome and no em dashes", async () => {
   }
 });
 
+test("the uptime history passes through the site", async () => {
+  const r = await fetch(SITE_URL + "/api/engine/uptime");
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.rows[0].kind, "engine");
+  assert.equal(j.rows[0].slots.length, 96);
+});
+
 test("the OG card is a 1200x630 PNG and the icons exist", async () => {
   const r = await fetch(SITE_URL + "/og.png");
   assert.equal(r.status, 200);

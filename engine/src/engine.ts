@@ -18,6 +18,7 @@ import { Votes } from "./votes.js";
 import { FeedHistory } from "./kept/history.js";
 import { KeptLedger, RANGES, type Range } from "./kept/ledger.js";
 import { VenueBook, V4_FIRST_BLOCK } from "./venues.js";
+import { recordChecks, uptime, CHECK_EVERY_S } from "./uptime.js";
 
 export interface Keeper {
   name: string;
@@ -128,6 +129,7 @@ export class Engine {
       [/^\/api\/health$/, () => this.health()],
       [/^\/healthz$/, () => ({ ok: true })],
       [/^\/api\/status$/, () => this.health()],
+      [/^\/api\/uptime$/, () => uptime(this.db, Math.floor(Date.now() / 1000))],
       [/^\/api\/state$/, () => this.live.json()],
       [/^\/api\/clock$/, () => readClock(Math.floor(Date.now() / 1000), this.earnings())],
       [/^\/api\/assets$/, () => this.live.assetsJson()],
@@ -174,6 +176,11 @@ export class Engine {
     if (!pool) return { pool: null, swaps: [], history: [] };
     const history = (this.db.prepare("SELECT ts, gap AS gapPips, fee_buy AS feeBuy, fee_sell AS feeSell FROM ticks WHERE pool_id = ? AND ts >= ? ORDER BY ts").all(poolId, Math.floor(Date.now() / 1000) - 86400) as { ts: number }[]);
     return { pool, swaps: this.swaps(poolId, 30), history };
+  }
+
+  /** One status check, written down for the uptime history. */
+  checkOnce(at = Math.floor(Date.now() / 1000)) {
+    recordChecks(this.db, this.health(), at);
   }
 
   async indexOnce() {
@@ -248,6 +255,9 @@ export class Engine {
     }
     if (this.cfg.earningsSource === "nasdaq") this.loop("earnings", 6 * 3600_000, () => refreshFromNasdaq(ASSETS.filter((a) => a.kind === "stock").map((a) => a.symbol), this.cfg.earningsFile));
     for (const k of this.keepers) if (k.on) this.loop(k.name, k.everyMs, () => this.runKeeper(k));
+    // the first check waits one minute, so a fresh start is not written down as "behind" before its first pass
+    const first = setTimeout(() => this.loop("uptime", CHECK_EVERY_S * 1000, async () => this.checkOnce()), CHECK_EVERY_S * 1000);
+    this.timers.push(first);
     return this;
   }
 
