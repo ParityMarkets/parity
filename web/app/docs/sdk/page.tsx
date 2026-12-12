@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { QUOTE, CLOCK, LIQ, PRACTICE } from "@/lib/snippets";
+import { QUOTE, GUARD, CLOCK, LIQ, PRACTICE } from "@/lib/snippets";
 
 export const metadata: Metadata = { title: "SDK", description: "parity-sdk: quotes, swaps, liquidity, the market clock and practice mode in TypeScript." };
 
@@ -12,6 +12,10 @@ export default function SdkDoc() {
       <h2>Quote and swap</h2>
       <pre><code>{QUOTE}</code></pre>
       <p>Swaps go through Uniswap&apos;s Universal Router with Permit2. A swap between two stocks is routed through USDG in one transaction.</p>
+      <h2 id="guard">Swap guard</h2>
+      <pre><code>{GUARD}</code></pre>
+      <p><code>guard</code> reads the hook, the registry and the price feeds the way the hook decides, then runs the exact transaction from the trader&apos;s address on the latest block. A swap that would revert comes back with <code>ok: false</code> and the reason, before any wallet opens.</p>
+      <p>The fault fee shield works through the minimum. At the normal fee, the minimum is set above what the swap would return if a pool charged the 3% fault fee at the quoted price, so a swap signed at the normal fee reverts if the fault fee starts before it lands. It is the higher of that floor and your slippage floor. When the fault fee is already in the quote, the shield does not apply and <code>guard.shield.text</code> says so.</p>
       <h2>Clock and fee</h2>
       <pre><code>{CLOCK}</code></pre>
       <h2>Liquidity</h2>

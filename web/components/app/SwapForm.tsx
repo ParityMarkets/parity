@@ -1,16 +1,19 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ASSETS, ERC20_ABI, Parity, formatFixed, parseFixed, type ListedAsset, type PoolInfo, type Quote } from "parity-sdk";
+import { ASSETS, ERC20_ABI, Parity, formatFixed, parseFixed, shortAmount, type GuardRecheck, type GuardResult, type ListedAsset, type PoolInfo, type Quote, type SwapReceipt } from "parity-sdk";
 import { useLive } from "../Live";
 import { useWallet } from "../Wallet";
 import { Arrow } from "../Icons";
 import { SessionSchedule } from "./SessionSchedule";
+import { GuardChecks, GuardOutcome, GuardWatch } from "./SwapGuard";
+import { against } from "./Receipt";
 import { publicClient } from "@/lib/chain";
 import { pips, price } from "@/lib/format";
 import { EXPLORER_TX, sendAll, txError } from "@/lib/tx";
 
 const SLIPPAGE_KEY = "parity-slippage";
+const SHIELD_KEY = "parity-shield";
 const SESSIONS = ["Market closed", "Overnight session", "Pre-market", "Market open", "After hours"];
 
 function useParity(pools: PoolInfo[]) {
@@ -44,15 +47,27 @@ export function SwapForm() {
   const [q, setQ] = useState<{ for: string; quote: Quote | null; error: string | null; loading: boolean }>({ for: "", quote: null, error: null, loading: false });
   const [bal, setBal] = useState<Record<string, bigint>>({});
   const [step, setStep] = useState<string | null>(null);
-  const [done, setDone] = useState<{ hash: string; text: string } | null>(null);
+  const [done, setDone] = useState<{ hash: string; text: string; receipt: SwapReceipt | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [shield, setShield] = useState(true);
+  const [g, setG] = useState<{ for: string; guard: GuardResult | null; loading: boolean }>({ for: "", guard: null, loading: false });
+  const [watching, setWatching] = useState(false);
+  const [watch, setWatch] = useState<GuardRecheck | null>(null);
+  const guarded = useRef<Quote | null>(null); // the quote the guard last ran for inside `go`
 
   useEffect(() => {
     try {
       const v = Number(localStorage.getItem(SLIPPAGE_KEY));
       if (v > 0 && v <= 500) setSlip(v);
+      if (localStorage.getItem(SHIELD_KEY) === "off") setShield(false);
     } catch {}
   }, []);
+  const pickShield = (on: boolean) => {
+    setShield(on);
+    try {
+      localStorage.setItem(SHIELD_KEY, on ? "on" : "off");
+    } catch {}
+  };
   const pickSlip = (v: number) => {
     setSlip(v);
     try {
@@ -85,6 +100,22 @@ export function SwapForm() {
     };
   }, [want, amount, sell, buy, parity, tokens.length, wallet.address, shut]);
 
+  // the swap guard for the quote on screen: the checks, the fee, the shield and the simulation
+  const guardFor = `${want}:${slip}:${shield}`;
+  const shown = !shut && q.for === want ? q.quote : null;
+  useEffect(() => {
+    if (!shown || guarded.current === shown) return;
+    let alive = true;
+    setG((o) => ({ ...o, for: guardFor, loading: true }));
+    parity
+      .guard(shown, { trader: wallet.address ?? undefined, slippageBps: slip, shield })
+      .then((guard) => alive && setG({ for: guardFor, guard, loading: false }))
+      .catch(() => alive && setG({ for: guardFor, guard: null, loading: false }));
+    return () => {
+      alive = false;
+    };
+  }, [shown, guardFor, parity, wallet.address, slip, shield]);
+
   // balances of the two tokens
   useEffect(() => {
     if (!wallet.address || shut) return;
@@ -108,7 +139,8 @@ export function SwapForm() {
     amountRaw = null;
   }
   const short = !!(wallet.address && sellA && amountRaw !== null && bal[sell] !== undefined && bal[sell]! < amountRaw);
-  const minOut = quote ? Parity.minOut(quote, slip) : null;
+  const guard = quote && g.for === guardFor ? g.guard : null;
+  const minOut = guard ? guard.minOut : quote ? Parity.minOut(quote, slip) : null;
   const hop = quote?.hops[0];
   const one = quote && quote.hops.length === 1 ? quote.hops[0]!.fee : null;
   const sum = one ? one.low + one.gap + one.guard + one.launch + one.reversal || 1 : 1;
@@ -119,21 +151,63 @@ export function SwapForm() {
     setAmount(quote ? quote.amountOutText : "");
   };
 
+  // once a second while the wallet is open: the same transaction simulated again on the newest block
+  const watchSigning = (current: GuardResult) => () => {
+    let alive = true;
+    setWatch(null);
+    setWatching(true);
+    void (async () => {
+      while (alive) {
+        try {
+          const r = await parity.recheck(current);
+          if (alive) setWatch(r);
+        } catch {}
+        await new Promise((r) => setTimeout(r, 1_000));
+      }
+    })();
+    return () => {
+      alive = false;
+      setWatching(false);
+    };
+  };
+
   const go = async () => {
     if (!quote || !wallet.address || !wallet.provider) return;
+    const trader = wallet.address;
     setErr(null);
     setDone(null);
-    setStep("Checking what the wallet has approved.");
+    setWatch(null);
+    // the guard runs on a fresh quote; what it finds replaces the quote on screen, so what is signed is what is shown
+    const check = async (): Promise<GuardResult | null> => {
+      const fresh = await parity.quote({ sell, buy, amount, trader });
+      const res = await parity.guard(fresh, { trader, slippageBps: slip, shield });
+      guarded.current = fresh;
+      setQ({ for: want, quote: fresh, error: null, loading: false });
+      setG({ for: guardFor, guard: res, loading: false });
+      if (res.ok) return res;
+      setErr(`${res.simulation && !res.simulation.ok ? res.simulation.reason : res.checks.find((c) => c.status === "fail")?.detail ?? "This swap would fail on chain right now."} Your wallet was not opened.`);
+      return null;
+    };
     try {
-      const approvals = await parity.approvals(wallet.address, quote.sell.token, quote.amountIn);
-      const tx = parity.prepareSwap(quote, { slippageBps: slip, now: await parity.chainTime().catch(() => undefined) });
-      const hashes = await sendAll(wallet.provider, wallet.address, [...approvals, tx], setStep);
-      setDone({ hash: hashes[hashes.length - 1]!, text: tx.description });
+      setStep("Simulating the exact swap before your wallet opens.");
+      let ready = await check();
+      if (!ready) return;
+      if (ready.approvals.length) {
+        await sendAll(wallet.provider, trader, ready.approvals, setStep);
+        setStep("Approved. Simulating the swap again before your wallet opens.");
+        ready = await check();
+        if (!ready) return;
+      }
+      const hashes = await sendAll(wallet.provider, trader, [ready.tx], setStep, { onPrompt: watchSigning(ready) });
+      const hash = hashes[hashes.length - 1]!;
+      setDone({ hash, text: ready.tx.description, receipt: null });
       setAmount("");
+      parity.receipt(hash).then((receipt) => setDone((d) => (d && d.hash === hash ? { ...d, receipt } : d))).catch(() => {});
     } catch (e) {
       setErr(txError(e));
     } finally {
       setStep(null);
+      setWatching(false);
     }
   };
 
@@ -188,6 +262,13 @@ export function SwapForm() {
                   {[10, 50, 100].map((v) => <button key={v} aria-pressed={slip === v} onClick={() => pickSlip(v)}>{(v / 100).toFixed(1)}%</button>)}
                 </div>
               </div>
+              <div className="slip g-shield">
+                <div className="label"><span>Fault fee shield</span></div>
+                <div className="seg-a" role="group" aria-label="Fault fee shield">
+                  <button aria-pressed={shield} onClick={() => pickShield(true)}>On</button>
+                  <button aria-pressed={!shield} onClick={() => pickShield(false)}>Off</button>
+                </div>
+              </div>
               {!wallet.address ? (
                 <button className="btn btn-a btn-block" onClick={wallet.connect} data-wallet="connect">Connect wallet</button>
               ) : !wallet.chainOk ? (
@@ -198,21 +279,36 @@ export function SwapForm() {
                 </button>
               )}
               {step ? <p className="hint" role="status">{step}</p> : null}
+              {watching ? <GuardWatch watch={watch} buy={buy} /> : null}
               {err ? <p className="err" role="alert">{err}</p> : null}
               {q.error && q.for === want ? <p className="err" role="alert">{q.error}</p> : null}
-              {done ? <p className="ok" role="status">Done: {done.text}. <a href={EXPLORER_TX + done.hash} target="_blank" rel="noopener">View on the explorer</a></p> : null}
+              {done ? (
+                <div className="ok rc-mini" role="status" data-receipt={done.hash}>
+                  <b>Done: {done.text}.</b>
+                  {done.receipt ? (
+                    <span>
+                      You received <span className="num">{shortAmount(done.receipt.amountOut, 8)} {done.receipt.buy}</span> for <span className="num">{shortAmount(done.receipt.amountIn, 8)} {done.receipt.sell}</span>. Fee charged {pips(done.receipt.feePips)}
+                      {done.receipt.hops.length === 1 && done.receipt.hops[0]!.realPrice ? <>, at {price(done.receipt.hops[0]!.execPrice)} against a real price of {price(done.receipt.hops[0]!.realPrice)}: {against(done.receipt.hops[0]!)}</> : null}.
+                    </span>
+                  ) : <span>Reading the receipt from the block.</span>}
+                  <span><Link href={`/receipt/${done.hash}`}>Open the receipt</Link> or <a href={EXPLORER_TX + done.hash} target="_blank" rel="noopener">view on the explorer</a>.</span>
+                </div>
+              ) : null}
             </>
           )}
         </div>
       </div>
 
-      <div className="receipt">
-        <h3>Before you sign</h3>
+      <div className="receipt guard" data-guard-panel>
+        <div className="g-head">
+          <h3>Before you sign</h3>
+          <span className="mono">{guard ? `Swap guard, block ${guard.block.toLocaleString("en-US")}` : g.loading && quote ? "Swap guard, checking" : "Swap guard"}</span>
+        </div>
         {quote && hop ? (
           <>
             {one ? (
               <>
-                <div className="big-n">{(one.total / 10_000).toFixed(2)}<small>% fee</small></div>
+                <div className="big-n">{(one.total / 10_000).toFixed(2)}<small>% {guard?.fee.kind === "fault" || one.fault ? "fault fee" : "fee"}</small></div>
                 <div className="bar" aria-hidden="true">
                   <i className="b1" style={{ width: `${(one.low / sum) * 100}%` }} />
                   <i className="b2" style={{ width: `${(one.gap / sum) * 100}%` }} />
@@ -220,23 +316,22 @@ export function SwapForm() {
                 </div>
               </>
             ) : null}
+            <GuardChecks guard={guard} busy={g.loading} />
+            {guard ? <GuardOutcome guard={guard} buy={buy} /> : null}
             <div className="quote">
               <div><span>Session</span><b>{SESSIONS[hop.fee.session] ?? "-"}</b></div>
-              <div><span>Real price</span><b>{price(hop.pool.refPrice)}</b></div>
-              <div><span>Pool price</span><b>{price(hop.pool.poolPrice)}</b></div>
-              <div><span>Gap</span><b>{pips(quote.gapPips)}</b></div>
               {quote.hops.map((h, i) => (
-                <div key={i}><span>Fee{quote.hops.length > 1 ? ` (${h.pool.stock}/${h.pool.quote})` : ""}</span><b className="fee-line">{pips(h.fee.total)} = {pips(h.fee.low)} low{h.fee.gap ? ` + ${pips(h.fee.gap)} gap` : ""}{h.fee.guard ? ` + ${pips(h.fee.guard)} guard` : ""}{h.fee.launch ? ` + ${pips(h.fee.launch)} launch` : ""}{h.fee.reversal ? ` + ${pips(h.fee.reversal)} reversal` : ""}</b></div>
+                <div key={i}><span>Fee{quote.hops.length > 1 ? ` (${h.pool.stock}/${h.pool.quote})` : ""}</span><b className="fee-line">{pips(h.fee.total)} = {pips(h.fee.low)} low{h.fee.gap ? ` + ${pips(h.fee.gap)} gap` : ""}{h.fee.guard ? ` + ${pips(h.fee.guard)} guard` : ""}{h.fee.launch ? ` + ${pips(h.fee.launch)} launch` : ""}{h.fee.reversal ? ` + ${pips(h.fee.reversal)} reversal` : ""}{h.fee.fault ? ", raised to the fault fee" : ""}</b></div>
               ))}
-              {hop.fee.fault ? <div><span>Price check</span><b className="down">feed cannot be trusted, fault fee applies</b></div> : null}
               <div><span>You get at least</span><b>{minOut !== null && buyA ? `${price(formatFixed(minOut, buyA.decimals))} ${buy}` : "-"}</b></div>
               <div><span>Route</span><b>{quote.hops.map((h) => `${h.pool.stock}/${h.pool.quote}`).join(" then ")}</b></div>
             </div>
-            <p className="hint">The fee is what the Parity hook charges on this swap right now. It can change if the price or the session changes before your transaction lands; the minimum you set protects the amount you get.</p>
+            <p className="hint">The swap guard reads the hook, the price feeds and your wallet, then runs the exact transaction from your address. If it would fail, your wallet does not open. While your wallet is open the swap is simulated again every second.</p>
           </>
         ) : (
           <>
-            <p>{shut ? "Every quote shows" : "Enter an amount. The quote shows"} the real price, the pool&apos;s price, the gap between them and every part of the fee, before anything is signed.</p>
+            <p>{shut ? "Every swap is checked" : "Enter an amount. The swap is checked"} before your wallet opens: seven checks, a run of the exact transaction from your address, and a shield against the 3% fault fee.</p>
+            <GuardChecks guard={null} />
             <div style={{ marginTop: 24 }}><SessionSchedule /></div>
           </>
         )}

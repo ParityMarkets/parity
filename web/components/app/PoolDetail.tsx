@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useLive } from "../Live";
 import { Empty, SecHead } from "../PageHead";
 import { Boundary } from "../Boundary";
@@ -108,7 +109,7 @@ export function PoolDetail({ id, initial, kept, lastClosure }: Props) {
               <tbody>
                 {swaps.map((s) => (
                   <tr key={s.tx + s.ts + s.amountStock}>
-                    <td className="muted">{ago(s.ts)}</td>
+                    <td className="muted"><Link className="rc-link" href={`/receipt/${s.tx}`} title="Open the receipt">{ago(s.ts)}</Link></td>
                     <td className={s.side === "buy" ? "up" : "down"}>{s.side === "buy" ? "Buy" : "Sell"}</td>
                     <td className="r num">{price(s.amountStock)}</td>
                     <td className="r num">{price(s.amountQuote)}</td>

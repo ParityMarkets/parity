@@ -6,7 +6,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startStub, setKeptMode } from "./stub-engine.mjs";
+import { startStub, setKeptMode, RECEIPT_TX } from "./stub-engine.mjs";
 import { hasChrome, launch } from "./cdp.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -158,6 +158,32 @@ for (const width of [375, 1280]) {
           assert.match(r.text, /widest gap now/i);
           assert.match(r.text, /\+0\.62%/);
         } else assert.ok(r.probe.ticket, `${where}: the ticket`);
+      }
+    }
+  });
+}
+
+// the swap guard on the swap screen and a receipt, on the narrowest phone the site is built for and on a desktop
+for (const width of [375, 1280]) {
+  test(`${width}px: the swap guard and the receipt fit, both themes`, { skip }, async () => {
+    const phone = width < 600;
+    for (const path of ["/app", "/receipt/" + RECEIPT_TX]) {
+      for (const dark of [false, true]) {
+        const r = await visit(path, { phone, dark, width, probe: `({checks:document.querySelectorAll('.g-list li').length,shield:!!document.querySelector('[aria-label="Fault fee shield"] button[aria-pressed="true"]'),sheet:!!document.querySelector('.rc'),rows:document.querySelectorAll('.rc .quote > div').length,wide:[...document.querySelectorAll('main *')].filter((e)=>e instanceof HTMLElement&&e.getBoundingClientRect().right>window.innerWidth+1).map((e)=>e.className).slice(0,5)})` });
+        const where = `${path.slice(0, 12)} ${width}px ${dark ? "dark" : "light"}`;
+        assert.deepEqual(r.problems, [], `${where}: ${r.problems.join(" | ")}`);
+        assert.ok(r.sw <= r.iw + 1, `${where} scrolls sideways: ${r.sw} > ${r.iw}`);
+        assert.deepEqual(r.probe.wide, [], `${where}: something runs past the right edge`);
+        const m = r.text.match(BROKEN);
+        assert.equal(m, null, `${where} shows ${m && m[0]}`);
+        if (path === "/app") {
+          assert.equal(r.probe.checks, 7, `${where}: the seven checks`);
+          assert.ok(r.probe.shield, `${where}: the shield switch, on`);
+        } else {
+          assert.ok(r.probe.sheet, `${where}: the receipt sheet`);
+          assert.equal(r.probe.rows, 9, `${where}: the receipt's rows`);
+          assert.match(r.text, /1\.32% above the real price/);
+        }
       }
     }
   });

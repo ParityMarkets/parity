@@ -6,7 +6,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startStub, setKeptMode } from "./stub-engine.mjs";
+import { startStub, setKeptMode, RECEIPT_TX } from "./stub-engine.mjs";
 import { existsSync } from "node:fs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -62,6 +62,7 @@ const SITE_PAGES = [
 ];
 PAGES.push(...SITE_PAGES.map(([p]) => p));
 PAGES.push("/roadmap");
+PAGES.push("/receipt/" + RECEIPT_TX);
 const block = (html, open) => {
   const a = html.indexOf(open);
   assert.ok(a >= 0, `no ${open}`);
@@ -236,6 +237,71 @@ test("the engine proxy passes only read-only paths", async () => {
   const j = await ok.json();
   assert.equal(j.pools.length, 1);
   assert.equal((await fetch(SITE_URL + "/api/engine/state", { method: "POST" })).status, 405);
+});
+
+test("the swap screen carries the swap guard: seven checks, the shield switch and what happens before the wallet opens", async () => {
+  const { html } = await get("/app");
+  const t = text(html).replace(/\s+/g, " ");
+  assert.match(t, /Before you sign/);
+  assert.match(t, /Swap guard/);
+  const list = html.slice(html.indexOf('<ul class="g-list'), html.indexOf("</ul>", html.indexOf('<ul class="g-list')));
+  assert.ok(list.includes('aria-label="Swap guard checks"') && list.includes('data-guard="idle"'), "the check list waits for a quote");
+  assert.deepEqual([...list.matchAll(/data-check="([a-z]+)"/g)].map((m) => m[1]), ["market", "feed", "sequencer", "gap", "impact", "funds", "fee"]);
+  for (const label of ["Market", "Price feed", "Sequencer", "Real price and pool price", "Price impact", "Balance and approval", "Fee"]) assert.ok(list.includes(`<b>${label}</b>`), `the check list lacks ${label}`);
+  assert.match(t, /seven checks, a run of the exact transaction from your address, and a shield against the 3% fault fee/);
+  const shield = html.slice(html.indexOf('aria-label="Fault fee shield"'));
+  assert.match(shield.slice(0, 300), /aria-pressed="true"[^>]*>On</, "the shield is on by default");
+  assert.match(shield.slice(0, 300), /aria-pressed="false"[^>]*>Off</);
+});
+
+test("a swap's receipt renders from the engine's record, on a link of its own", async () => {
+  const { status, html } = await get("/receipt/" + RECEIPT_TX);
+  assert.equal(status, 200);
+  const t = text(html).replace(/\s+/g, " ");
+  assert.equal((html.match(/<h1/g) || []).length, 1);
+  assert.match(t, /Receipt USDG for NVDA/);
+  assert.ok(t.includes(RECEIPT_TX), "the hash is on the page");
+  assert.match(t, /Parity receipt 2026-12-11 22:30:00 UTC/);
+  assert.match(t, /Paid 500 USDG/);
+  assert.match(t, /Received 3\.851725 NVDA/);
+  assert.match(t, /Fee charged 0\.15% = 0\.05% low \+ 0\.10% guard/);
+  assert.match(t, /To liquidity providers 0\.6 USDG/);
+  assert.match(t, /To voters 0\.00115586 NVDA/);
+  assert.match(t, /Execution price 129\.81 USDG/);
+  assert.match(t, /Real price at that block 128\.11 USDG/);
+  assert.match(t, /Execution against real 1\.32% above the real price/);
+  assert.match(t, /Pool gap before the swap 0\.85%/);
+  assert.match(t, /Pool gap after the swap 0\.91%/);
+  assert.match(t, /Session After hours/);
+  assert.match(t, /Block 136,504,132/);
+  assert.match(t, /Trader 0x3708\.\.\.c85a/);
+  assert.ok(html.includes(`href="https://robinhoodchain.blockscout.com/tx/${RECEIPT_TX}"`), "the receipt links to the explorer");
+  assert.match(t, /Every figure comes from block 136,504,132 on Robinhood Chain/);
+  // a hash in capitals is the same receipt
+  assert.match(text((await get("/receipt/0x" + "7A".repeat(32))).html), /Paid/);
+  // a transaction the engine does not hold is read from the block by the page itself, and says so meanwhile
+  const other = await get("/receipt/0x" + "5c".repeat(32));
+  assert.equal(other.status, 200);
+  assert.match(text(other.html), /Reading the swap from its block/);
+  // anything that is not a transaction hash is a 404
+  for (const bad of ["/receipt/0x12", "/receipt/nope", "/receipt/0x" + "zz".repeat(32), "/receipt"]) assert.equal((await get(bad)).status, 404, bad);
+});
+
+test("the receipt passes through the engine proxy, and the docs name the guard", async () => {
+  const r = await fetch(SITE_URL + "/api/engine/receipt/" + RECEIPT_TX);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).receipt.amountIn, "500");
+  assert.deepEqual(await (await fetch(SITE_URL + "/api/engine/receipt/0x" + "5c".repeat(32))).json(), { receipt: null });
+  assert.equal((await fetch(SITE_URL + "/api/engine/receipt/0x12")).status, 404);
+  assert.equal((await fetch(SITE_URL + "/api/engine/receipt/" + RECEIPT_TX + "/x")).status, 404);
+  const api = text((await get("/docs/api")).html);
+  assert.match(api, /GET \/api\/receipt\/:tx/);
+  const mcp = text((await get("/docs/mcp")).html);
+  assert.match(mcp, /swap_guard/);
+  const sdk = text((await get("/docs/sdk")).html);
+  assert.match(sdk, /parity\.guard\(quote, \{ trader, slippageBps: 50 \}\)/);
+  assert.match(sdk, /parity\.receipt\(hash\)/);
+  assert.match(sdk, /a swap signed at the normal fee reverts if the fault fee starts before it lands/);
 });
 
 test("the price board is in the app's nav, the footer and the engine proxy", async () => {

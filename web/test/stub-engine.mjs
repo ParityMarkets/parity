@@ -102,6 +102,19 @@ export const BOARD = {
   ],
 };
 
+// one swap's receipt, as the engine serves it: a buy outside regular hours that paid a guard
+export const RECEIPT_TX = "0x" + "7a".repeat(32);
+export const RECEIPT = {
+  tx: RECEIPT_TX, block: 136504132, ts: ny("2026-12-11T17:30:00-05:00"), trader: "0x37080489fadb813f50884e42bfa4f40d7a61c85a",
+  sell: "USDG", buy: "NVDA", amountIn: "500", amountOut: "3.851725995396330843", feePips: 1500, fault: false,
+  hops: [{
+    poolId: POOL_ID, pair: "NVDA/USDG", stock: "NVDA", quote: "USDG", side: "buy", tokenIn: "USDG", tokenOut: "NVDA",
+    amountIn: "500", amountOut: "3.851725995396330843", feePips: 1500, lowPips: 500, gapFeePips: 0, guardPips: 1000, reversalPips: 0, launchPips: 0,
+    fault: false, session: 4, lpFee: "0.6", voterFee: "0.001155864385134412", execPrice: "129.811933", realPrice: "128.119264", realSource: "feed",
+    execGapPips: 13211, costPips: 13211, gapBeforePips: 8541, gapAfterPips: 9120, poolPriceAfter: "129.287711",
+  }],
+};
+
 export function startStub(port = 0) {
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
@@ -115,6 +128,8 @@ export function startStub(port = 0) {
     const g = url.pathname.match(/^\/api\/pools\/(0x[0-9a-f]{64})\/gaps\/(\d{4}-\d{2}-\d{2})$/);
     // like the engine: a date the market did not close from (a Saturday) is not a closure
     if (g) return g[1] === POOL_ID && g[2] !== "2026-12-12" ? json({ replay: counted() && g[2] === "2026-12-11" ? REPLAY : null }) : json({ error: "not found" }, 404);
+    const rc = url.pathname.match(/^\/api\/receipt\/(0x[0-9a-f]{64})$/);
+    if (rc) return json({ receipt: rc[1] === RECEIPT_TX ? RECEIPT : null });
     if (url.pathname === "/api/status") return json({ ok: true, engine: { startedAt: NOW - 3600, version: "test", lastIndexedBlock: 1000, lastIndexedAt: NOW - 5, chainHead: 1002, lastError: null }, keepers: [{ name: "vaults", on: true, lastRunAt: NOW - 60, lastOkAt: NOW - 60, lastError: null }, { name: "burn", on: false, lastRunAt: null, lastOkAt: null, lastError: null }], feeds: [{ symbol: "NVDA", feed: "0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15", updatedAt: NOW - 120, liveAge: 120, fresh: true }] });
     if (url.pathname === "/api/uptime") {
       const slots = Array.from({ length: 96 }, (_, i) => (i < 40 ? null : 1));

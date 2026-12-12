@@ -546,6 +546,65 @@ footer{border-top:1px solid var(--hair);padding:72px 0 36px}
 .big-n{font-family:var(--mono);font-weight:300;font-size:clamp(44px,4.6vw,60px);line-height:1;letter-spacing:-.06em;font-variant-numeric:tabular-nums lining-nums;margin:12px 0 16px}
 .big-n small{font-size:.4em;margin-left:5px;color:var(--muted);letter-spacing:0}
 
+/* the swap guard: the check list before signing, the watch line while the wallet is open, and the receipt */
+.g-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
+.g-head .mono{color:var(--muted);font-size:var(--t-label)}
+.receipt.guard .g-head+p{color:var(--muted);font-size:15.5px}
+.g-list{list-style:none;margin-top:18px;border-top:1px solid var(--line);transition:opacity .4s var(--ease)}
+.g-list.busy{opacity:.55}
+.g-list li,.g-row{display:grid;grid-template-columns:20px minmax(0,176px) minmax(0,1fr);gap:2px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.g-list b,.g-row b{font-weight:500}
+.g-list span,.g-row span{color:var(--muted);font-size:var(--t-small);line-height:1.5}
+.g-list li[data-s="idle"] b{grid-column:2/-1;font-weight:400;color:var(--muted)}
+.g-list li[data-s="fail"] span,.g-row[data-s="fail"] span{color:var(--red-ink)}
+.g-mark{display:grid;place-items:center;width:16px;height:16px;align-self:center;color:var(--faint)}
+.g-mark svg{width:14px;height:14px}
+.g-mark[data-s="pass"]{color:var(--amber-ink)}
+.g-mark[data-s="note"]{color:var(--fg)}
+.g-mark[data-s="fail"]{color:var(--red-ink)}
+.g-row em{font-style:normal;color:var(--fg)}
+.g-out+.quote{margin-top:0;border-top:0}
+.g-shield{margin-top:-4px}
+.g-watch{display:flex;align-items:baseline;gap:10px;margin-top:12px;font-size:var(--t-small);line-height:1.5;color:var(--muted)}
+.g-watch i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--amber);animation:pulse 2.4s var(--ease) infinite}
+.g-watch .num{color:var(--fg)}
+.g-warn{font-size:14px;margin-top:12px;padding:10px 12px 10px 14px;border-left:2px solid var(--red);background:color-mix(in srgb,var(--red) 6%,transparent);color:var(--red-ink);line-height:1.5;border-radius:0 var(--r1) var(--r1) 0}
+.tbl a.rc-link{border-bottom:1px solid var(--line);transition:border-color .3s,color .3s}
+.tbl a.rc-link:hover{color:var(--fg);border-bottom-color:var(--amber)}
+.rc-mini{display:grid;gap:6px}
+.rc-mini b{font-weight:500}
+.rc-page{display:grid;grid-template-columns:minmax(0,580px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.rc{background:var(--card-solid);border:1px solid var(--line);border-radius:var(--r3);padding:6px 24px 20px;box-shadow:var(--lift)}
+.rc-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:14px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:var(--t-label)}
+.rc-legs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:24px 0 22px;border-bottom:1px solid var(--rule)}
+.rc-legs>div{min-width:0}
+.rc-legs>div:last-child{text-align:right}
+.rc-legs span{display:block;margin-bottom:8px;color:var(--muted);font-size:var(--t-label)}
+.rc-legs b{display:block;font-weight:300;font-size:clamp(25px,3vw,36px);line-height:1.1;letter-spacing:-.05em;overflow-wrap:anywhere}
+.rc-legs em{display:block;margin-top:4px;font-style:normal;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.rc-legs i{color:var(--faint)}
+.rc-legs i svg{display:block;width:16px;height:16px}
+.rc-k{padding:16px 0 12px;color:var(--muted);font-size:var(--t-label);line-height:1.6}
+.rc .quote{margin-top:0;border-top:0}
+.rc-hop+.rc-hop .rc-k{border-top:1px solid var(--rule);margin-top:-1px}
+.rc .quote b.fee-line{white-space:normal;max-width:22em}
+.rc-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:18px}
+.rc-f span{display:block;margin-bottom:6px;color:var(--muted);font-size:10.5px}
+.rc-f b,.rc-f a{font-weight:500;font-size:13px}
+.rc-f a{text-decoration:underline;text-decoration-color:var(--amber);text-underline-offset:3px}
+.rc-side{border-top:1px solid var(--rule);padding-top:20px}
+.rc-side p{max-width:34em;margin-top:10px;color:var(--muted);font-size:15.5px}
+.rc-acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+@media (max-width:960px){.rc-page{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+  .g-list li,.g-row{grid-template-columns:20px minmax(0,1fr)}
+  .g-list li span,.g-row span{grid-column:2}
+  .rc{padding:4px 16px 16px}
+  .rc-legs{gap:10px}
+  .rc-legs b{font-size:23px}
+  .rc-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+
 /* kept for LPs and the gap replays: a unit beside a figure, the last-closure link, the homepage line, the replay
    chart (lines in SVG, every word in HTML over it) and the swap-by-swap timeline */
 .stat b .u,.kept-n .u{font-style:normal;font-family:var(--mono);font-weight:400;font-size:.36em;letter-spacing:.08em;color:var(--muted);margin-left:.5em}

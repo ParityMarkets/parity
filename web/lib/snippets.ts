@@ -16,6 +16,31 @@ const week = await parity.kept("week");            // kept for LPs this week, pe
 const closures = await parity.gaps(poolId);         // the pool's closures, newest first
 const replay = await parity.gap(poolId, "2026-12-11"); // one closure, from the close to the open`;
 
+export const GUARD = `import { Parity } from "parity-sdk";
+
+const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
+
+const quote = await parity.quote({ sell: "USDG", buy: "NVDA", amount: "1000", trader });
+const guard = await parity.guard(quote, { trader, slippageBps: 50 }); // shield: true by default
+
+guard.ok;          // false: the swap would revert, so do not open a wallet
+guard.checks;      // market, feed, sequencer, gap, impact, funds, fee: each pass, note, fail or wait, with a line of detail
+guard.fee;         // { pips, kind: "normal" | "fault", reasons, text }: the fault fee comes with its reason
+guard.simulation;  // the exact transaction run from the trader's address: { ok, amountOut, block, reason }
+guard.shield;      // { applies, minOut, faultOut, text }: the minimum that keeps a fault-fee fill out
+guard.approvals;   // approvals still to send, in order
+guard.tx;          // the swap, carrying guard.minOut
+
+// while the wallet is open: the same transaction on the newest block
+const again = await parity.recheck(guard);
+again.warning;     // null, or { kind: "moved" | "fee" | "fault" | "blocked", text }
+
+// after it lands: the receipt, read from the block
+const receipt = await parity.receipt(hash);
+receipt.amountOut;          // what reached the trader
+receipt.hops[0].feePips;    // the fee the hook charged
+receipt.hops[0].execPrice;  // against receipt.hops[0].realPrice, the real price at that block`;
+
 export const ROUTE = `import { Parity } from "parity-sdk";
 
 const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
@@ -69,6 +94,7 @@ export const TOOLS: [string, string][] = [
   ["rate_tape", "The latest changes of each pool's gap and fees."],
   ["quote", "Amount out, route and every part of the fee for a swap."],
   ["prepare_swap", "Unsigned transactions for the approvals and the swap, with a minimum out."],
+  ["swap_guard", "A swap checked before signing: seven checks, the fee and why, the exact transaction simulated, the fault fee shield, and the unsigned transactions when it passes."],
   ["price_gap_board", "Each stock's real price and how far above or below it every pool trades now."],
   ["fee_model", "The fee formula on chosen inputs."],
   ["kept_for_lps", "What stale-price swaps paid liquidity providers, per pool and in total, by range."],
@@ -83,6 +109,7 @@ export const ROUTES: [string, string][] = [
   ["GET /api/pools", "Every pool with real price, pool price, gap and the fee each way now."],
   ["GET /api/pools/:id", "One pool, its last swaps and its gap over 24 hours."],
   ["GET /api/pools/:id/swaps", "Up to 200 recent swaps of a pool, with the fee each paid."],
+  ["GET /api/receipt/:tx", "The receipt of a swap by transaction hash, read from its block: amounts in and out, the fee charged and its parts, the execution price against the real price at that block, and the pool's gap before and after. Null for a transaction with no Parity swap."],
   ["GET /api/kept?range=all|week|closure", "Kept for LPs, per pool and in total: the gap fees and guards LPs were paid by swaps outside regular hours or at a stale price, in USDG at the real price of each swap, with the count, the largest swap, the share of all LP fees and a split by session."],
   ["GET /api/pools/:id/kept?range=...", "The same for one pool."],
   ["GET /api/pools/:id/gaps", "The pool's market closures with a written replay, newest first, and the one still to come."],
