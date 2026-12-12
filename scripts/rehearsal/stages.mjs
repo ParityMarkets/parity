@@ -481,6 +481,104 @@ function preview(ctx, buyStock, amountIn) {
   return { total: Number(v[0]), gap: Number(v[2]), guard: Number(v[3]), session: Number(v[9]), gapPre: Number(v[10]) };
 }
 
+/** The swap guard against the deployed contracts: the simulation of the exact transaction, the check list, the
+ *  fault fee and its shield (a swap signed at the normal fee reverts once the fault fee is on), and the receipt
+ *  read back from the block. */
+export const guard = {
+  name: "the swap guard: simulation before signing, the fault fee shield on chain, the receipt from the block",
+  async run(ctx) {
+    const client = createPublicClient({ chain: sdk.robinhoodChain, transport: http(ctx.RPC) });
+    const parity = new sdk.Parity({ client });
+    const mk = (stock, sym) => {
+      const key = sdk.parityKey(stock, T.USDG, ctx.env.PARITY_HOOK);
+      return { id: sdk.poolIdOf(key), key, stock: sym, quote: "USDG", stockToken: stock.toLowerCase(), quoteToken: T.USDG.toLowerCase(), gapPips: 0, refPrice: null, poolPrice: null };
+    };
+    parity.setPools([mk(T.NVDA, "NVDA"), mk(T.SPY, "SPY")]);
+    const b = ctx.w.bob; // funded, and has approved nothing yet
+    const hopFloor = ctx.hopFloor ?? true;
+    const quote = (amount, sell = "USDG", buy = "NVDA", trader = b.address) => parity.quote({ sell, buy, amount, trader });
+
+    // a wallet that has not approved: the approvals are simulated in front of the swap
+    let q = await quote("500");
+    let g = await parity.guard(q, { trader: b.address, hopFloor });
+    check(ctx, "guard: seven checks read from the hook, the registry and the feeds", g.checks.length === 7 && !g.checks.some((c) => c.status === "fail"), g.checks.map((c) => `${c.id} ${c.status}`).join(", "));
+    check(ctx, "guard: the exact swap simulated with its approvals first, same amount as the quoter", g.ok && g.approvals.length === 2 && g.simulation.approvalsFirst === 2 && g.simulation.amountOut === q.amountOut, `${g.simulation.amountOutText} NVDA at block ${g.simulation.block}`);
+    check(ctx, "guard: the swap alone would revert before the approvals", (await parity.recheck(g)).simulation.code === "approval");
+    for (const t of g.approvals) sendData(ctx, b, t.to, t.data);
+
+    // approved: simulate, sign, and read the receipt back from the block
+    q = await quote("500");
+    g = await parity.guard(q, { trader: b.address, hopFloor });
+    const fee0 = g.fee.pips;
+    check(ctx, "guard: the fee explained and the shield on", g.ok && g.fee.kind === "normal" && g.shield.applies && g.shield.minOut >= sdk.Parity.minOut(q, 50), `${g.fee.text}; ${g.shield.text}`);
+    const before = bal(ctx, T.NVDA, b.address);
+    const r = sendData(ctx, b, g.tx.to, g.tx.data);
+    const got = bal(ctx, T.NVDA, b.address) - before;
+    check(ctx, "guard: the swap landed with exactly the simulated amount", r.status === "0x1" && got === g.simulation.amountOut, `${sdk.formatFixed(got, 18)} NVDA`);
+    const rc = await parity.receipt(r.transactionHash);
+    const ref = BigInt(ctx.cast("call", ctx.env.PARITY_HOOK, "referencePrice(bytes32)(uint256,bool)", ctx.pools.NVDA, "--block", String(Number(r.blockNumber)), "--rpc-url", ctx.RPC).split("\n")[0].split(" ")[0]);
+    const h = rc.hops[0];
+    check(ctx, "receipt: amounts, the fee charged and the real price, read from the block", rc.amountIn === "500" && rc.amountOut === sdk.formatFixed(got, 18) && h.feePips === fee0 && h.realPrice === sdk.humanPrice(ref, 6, 18, false) && h.execGapPips !== null, `${rc.amountIn} USDG for ${rc.amountOut} NVDA, fee ${h.feePips} pips, at ${h.execPrice} against ${h.realPrice} (${h.execGapPips} pips)`);
+
+    // the fault fee starts between signing and inclusion: the USDG feed stops answering
+    q = await quote("500");
+    g = await parity.guard(q, { trader: b.address, slippageBps: 500, hopFloor });
+    const open = await parity.guard(q, { trader: b.address, slippageBps: 500, shield: false, hopFloor });
+    check(ctx, "shield: 5% slippage is tightened to keep a fault-fee fill out", g.shield.tightened && g.minOut > open.minOut && g.minOut < q.amountOut, `minimum ${g.minOutText} NVDA, ${g.shield.roomBps / 100}% under the quote; without the shield ${open.minOutText}`);
+    const usdgFeed = ctx.cast("code", FEED.USDG, "--rpc-url", ctx.RPC);
+    ctx.rpc("anvil_setCode", [FEED.USDG, "0x"]);
+    ctx.rpc("anvil_mine", ["0x1"]);
+    const faulty = await parity.guard(await quote("500"), { trader: b.address, hopFloor });
+    check(ctx, "guard: the fault fee named with its reason, and the shield says it does not apply", faulty.fee.kind === "fault" && faulty.fee.pips === 30_000 && faulty.fee.reasons[0]?.code === "quote-feed-failed" && faulty.shield.state === "fault-already", `${faulty.fee.text}; ${faulty.shield.text}`);
+    const watch = await parity.recheck(g);
+    check(ctx, "watching: the fault fee is seen while the wallet is open", watch.warning?.kind === "fault" && watch.simulation.code === "slippage", watch.warning?.text);
+    let reverted = false;
+    try {
+      sendData(ctx, b, g.tx.to, g.tx.data);
+    } catch {
+      reverted = true;
+    }
+    check(ctx, "shield: the swap signed at the normal fee reverts instead of paying the fault fee", reverted);
+    const r2 = sendData(ctx, b, open.tx.to, open.tx.data);
+    const rc2 = await parity.receipt(r2.transactionHash);
+    check(ctx, "shield off: the same swap fills at the 3% fault fee, and its receipt says so", r2.status === "0x1" && rc2.hops[0].feePips === 30_000 && rc2.hops[0].fault, `fee ${rc2.hops[0].feePips} pips, ${rc2.amountOut} NVDA against ${q.amountOutText} quoted`);
+    const faultOut = sdk.parseFixed(rc2.amountOut, 18);
+    check(ctx, "shield: the measured fault-fee output is the real one, never under it", g.shield.faultOut >= faultOut && g.shield.faultOut - faultOut < faultOut / 100_000n, `measured ${sdk.formatFixed(g.shield.faultOut, 18)}, filled ${rc2.amountOut}`);
+    ctx.rpc("anvil_setCode", [FEED.USDG, usdgFeed]);
+    ctx.rpc("anvil_mine", ["0x1"]);
+
+    // what keeps the wallet shut
+    const c = ctx.w.carol; // holds nothing
+    const poor = await parity.guard(await quote("500", "USDG", "NVDA", c.address), { trader: c.address, hopFloor });
+    check(ctx, "guard: a wallet without the balance never opens", !poor.ok && poor.simulation.code === "balance" && poor.checks.find((x) => x.id === "funds").status === "fail", poor.simulation.reason);
+    q = await quote("500");
+    send(ctx, ctx.w.guardian, ctx.env.PARITY_REGISTRY, "setHalted(address,bool)", T.NVDA, "true");
+    const halted = await parity.guard(q, { trader: b.address, hopFloor });
+    check(ctx, "guard: a halted stock never opens the wallet", !halted.ok && halted.simulation.code === "halted" && halted.checks[0].status === "fail", `${halted.checks[0].detail} ${halted.simulation.reason}`);
+    send(ctx, ctx.w.guardian, ctx.env.PARITY_REGISTRY, "setHalted(address,bool)", T.NVDA, "false");
+    g = await parity.guard(q, { trader: b.address, hopFloor });
+    send(ctx, ctx.w.guardian, ctx.env.PARITY_HOOK, "pausePool(bytes32,bool)", ctx.pools.NVDA, "true");
+    const paused = await parity.recheck(g);
+    check(ctx, "watching: a pool paused while the wallet is open is seen", paused.warning?.kind === "blocked" && paused.simulation.code === "paused", paused.warning?.text);
+    send(ctx, ctx.w.guardian, ctx.env.PARITY_HOOK, "pausePool(bytes32,bool)", ctx.pools.NVDA, "false");
+
+    // the price moves past the minimum while the wallet is open: someone else buys first
+    g = await parity.guard(await quote("500"), { trader: b.address, slippageBps: 10, hopFloor });
+    urSwap(ctx, ctx.w.alice, { stock: T.NVDA, sell: T.USDG, amountIn: 3_000n * 10n ** 6n, hopFloor });
+    const moved = await parity.recheck(g);
+    check(ctx, "watching: a price past the minimum is seen", !moved.simulation.ok && ["moved", "fault"].includes(moved.warning?.kind), moved.warning?.text);
+
+    // two pools in one swap
+    approveRouter(ctx, b, T.NVDA);
+    q = await quote("1", "NVDA", "SPY");
+    g = await parity.guard(q, { trader: b.address, slippageBps: 300, hopFloor });
+    const spyBefore = bal(ctx, T.SPY, b.address);
+    const r3 = sendData(ctx, b, g.tx.to, g.tx.data);
+    const rc3 = await parity.receipt(r3.transactionHash);
+    check(ctx, "guard and receipt: NVDA to SPY through USDG", g.ok && g.simulation.fees.length === 2 && bal(ctx, T.SPY, b.address) - spyBefore === g.simulation.amountOut && rc3.hops.length === 2 && rc3.amountOut === g.simulation.amountOutText, `${rc3.amountIn} NVDA for ${rc3.amountOut} SPY; ${g.shield.text}`);
+  },
+};
+
 export const states = {
   name: "fees across the week: weekend, a 24/7 reference, the open, a gap, after hours; the vault keeper re-centres",
   async run(ctx) {
@@ -715,7 +813,7 @@ export const services = {
     }
 
     // the MCP server, over stdio, against the engine and the fork
-    const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC }, join(ctx.ROOT, "packages", "mcp"));
+    const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC, PARITY_ROUTER: "1" }, join(ctx.ROOT, "packages", "mcp"));
     let out = "";
     mcp.stdout.on("data", (d) => (out += d));
     const send = (m) => mcp.stdin.write(JSON.stringify(m) + "\n");
@@ -731,6 +829,11 @@ export const services = {
     const rr = out.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 3);
     const route = rr && !rr.result.isError ? JSON.parse(rr.result.content[0].text) : null;
     check(ctx, "MCP server: best route against the real price on the fork", route && !route.blocked && route.venues.length >= 1 && route.realPrice, route ? `${route.amountOut} for 500 USDG on ${route.route.map((l) => l.pool).join(" and ")}, ${route.vsRealPrice} against the real price` : rr?.result?.content?.[0]?.text);
+    send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "swap_guard", arguments: { sell: "USDG", buy: "NVDA", amount: "25", trader: ctx.w.alice.address } } });
+    for (let i = 0; i < 120 && !out.includes('"id":4'); i++) await new Promise((r) => setTimeout(r, 500));
+    const gr = out.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 4);
+    const sg = gr && !gr.result.isError ? JSON.parse(gr.result.content[0].text) : null;
+    check(ctx, "MCP server: swap_guard checks and simulates a swap on the fork", sg && sg.ok && sg.checks.length === 7 && sg.simulation?.ok && sg.simulation.amountOut === sg.quotedOut && sg.shield.applies && sg.transactions.length >= 1, sg ? `${sg.simulation?.amountOut} NVDA simulated, ${sg.fee.text}, minimum ${sg.minOut}` : gr?.result?.content?.[0]?.text);
 
     // the swap screen in headless Chrome, its wallet forwarding to the fork as alice
     const { hasChrome, launch } = await import("../../web/test/cdp.mjs");
@@ -770,6 +873,8 @@ export const services = {
       await ev(`(() => { const el = document.querySelector("input[aria-label='Amount to sell']"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'40'); el.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
       const quoted = await wait("[...document.querySelectorAll('.quote span')].some((s) => s.textContent.startsWith('Fee'))");
       check(ctx, "site: the swap screen shows the fee before signing", quoted, await ev("[...document.querySelectorAll('.quote div')].map((d) => d.textContent).join(' | ')"));
+      const guarded = await wait("!!document.querySelector('.g-list[data-guard=ok]') && document.querySelectorAll('.g-out .g-row[data-s=pass]').length === 2");
+      check(ctx, "site: the swap guard passes its checks, simulates the swap and sets the shield before the wallet opens", guarded, await ev("[...document.querySelectorAll('.g-list li, .g-out .g-row')].map((d) => d.getAttribute('data-s') + ' ' + d.textContent).join(' | ').slice(0, 900)"));
       const before = bal(ctx, T.NVDA, ctx.w.alice.address);
       await ev("[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Swap USDG')).click(), true");
       const done = await wait("!!document.querySelector('.ok') || !!document.querySelector('.err')", 90_000);
@@ -779,6 +884,17 @@ export const services = {
         ctx.log("      page: " + String(await ev("location.href + ' :: ' + document.querySelector('main')?.innerText.replace(/\\s+/g, ' ').slice(0, 1500)")));
       }
       check(ctx, "site: swap signed in the wallet and settled on the fork", done && bal(ctx, T.NVDA, ctx.w.alice.address) > before, okText.slice(0, 120));
+      const got = bal(ctx, T.NVDA, ctx.w.alice.address) - before;
+      const mini = await wait("(document.querySelector('.rc-mini')?.textContent || '').includes('You received')", 30_000);
+      check(ctx, "site: the receipt is read from the block under the ticket", mini && (await ev("document.querySelector('.rc-mini').textContent")).includes(sdk.shortAmount(sdk.formatFixed(got, 18), 8)), (await ev("document.querySelector('.rc-mini')?.textContent || ''")).slice(0, 260));
+      const hash = await ev("document.querySelector('.rc-mini').getAttribute('data-receipt')");
+      const loaded2 = new Promise((r) => { const o = chrome.on((m) => { if (m.sessionId === page.sessionId && m.method === "Page.loadEventFired") { o(); r(); } }); });
+      await page.send("Page.navigate", { url: `http://127.0.0.1:${SITE}/receipt/${hash}` });
+      await loaded2;
+      const sheet = await wait("!!document.querySelector('.rc [data-real]')?.getAttribute('data-real')", 90_000);
+      check(ctx, "site: the receipt's own page shows the swap with the real price of its block", sheet && (await ev("document.querySelector('.rc').innerText")).includes(sdk.shortAmount(sdk.formatFixed(got, 18))), (await ev("document.querySelector('.rc')?.innerText.replace(/\\s+/g, ' ') || document.querySelector('main').innerText.replace(/\\s+/g, ' ')")).slice(0, 420));
+      const viaEngine = await waitJson(`http://127.0.0.1:${ENG}/api/receipt/${hash}`, (j) => j.receipt?.hops?.[0]?.realPrice, 120_000);
+      check(ctx, "engine: the same receipt from the index, with the real price", viaEngine.receipt.amountOut === sdk.formatFixed(got, 18), `${viaEngine.receipt.amountIn} USDG for ${viaEngine.receipt.amountOut} NVDA at ${viaEngine.receipt.hops[0].execPrice} against ${viaEngine.receipt.hops[0].realPrice}`);
     } finally {
       await chrome.close();
       ctx.rpc("anvil_stopImpersonatingAccount", [ctx.w.alice.address]);
@@ -794,11 +910,12 @@ export function stopServices(ctx) {
   }
 }
 
-const ALL = [core, pools, routing, router, liquidity, vaults, token, votes, states, services];
+const ALL = [core, pools, routing, guard, router, liquidity, vaults, token, votes, states, services];
 export function stages(which) {
   if (which === "core") return [core];
   if (which === "pools") return [core, pools];
   if (which === "routing") return [core, pools, routing];
+  if (which === "guard") return [core, pools, guard];
   if (which === "router") return [core, pools, routing, router];
   if (which === "liquidity") return [core, pools, liquidity];
   if (which === "vaults") return [core, pools, vaults];
