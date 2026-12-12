@@ -19,6 +19,7 @@ import { FeedHistory } from "./kept/history.js";
 import { KeptLedger, RANGES, type Range } from "./kept/ledger.js";
 import { VenueBook, V4_FIRST_BLOCK } from "./venues.js";
 import { recordChecks, uptime, CHECK_EVERY_S } from "./uptime.js";
+import { receiptOf } from "./receipt.js";
 
 export interface Keeper {
   name: string;
@@ -145,6 +146,7 @@ export class Engine {
       [new RegExp(`^/api/pools/${id}/kept$`), (_r, u, m) => (this.kept.closures(m[1]!.toLowerCase(), 0) ? this.keptRange(u, m[1]!.toLowerCase()) : undefined)],
       [new RegExp(`^/api/pools/${id}/gaps$`), (_r, _u, m) => this.kept.closures(m[1]!.toLowerCase())],
       [new RegExp(`^/api/pools/${id}/gaps/(\\d{4}-\\d{2}-\\d{2})$`), (_r, _u, m) => this.kept.replay(m[1]!.toLowerCase(), m[2]!)],
+      [new RegExp(`^/api/receipt/${id}$`), (_r, _u, m) => ({ receipt: receiptOf(this.db, this.cfg.contracts.hook, m[1]!.toLowerCase()) })],
       [/^\/api\/board$/, () => this.venues.board ?? { at: null, block: null, session: null, minDepthUsd: null, venuesTracked: 0, rows: [] }],
       [/^\/api\/venues$/, (_r, u) => this.venues.forRouter(u.searchParams.get("stock") ?? "")],
       [/^\/api\/account\/(0x[0-9a-fA-F]{40})$/, (_r, _u, m) => accountView(this.db, this.client, this.live, m[1]!.toLowerCase(), this.accountParts)],
