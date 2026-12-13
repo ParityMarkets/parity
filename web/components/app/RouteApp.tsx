@@ -280,7 +280,7 @@ export function RouteApp() {
             {r.blocked ? (
               <div className="rt-refused" role="alert" data-refused="">
                 <span className="mono">Refused</span>
-                <p>{r.blocked.replace(/^Refused: /, "")}</p>
+                <p>{r.blocked.replace(/^Refused: (.)/, (_m, c: string) => c.toUpperCase())}</p>
               </div>
             ) : null}
 
