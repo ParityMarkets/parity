@@ -249,8 +249,10 @@ export class KeptLedger {
         const refOk = !!ref && ref.priceX96 > 0n;
         const closedFeed = ref?.source === "closed-feed";
         const lp = BigInt(s.lp_fee);
-        const lpFeeUsdg = readings ? usdgValue(amt.amountIn * lp, 1_000_000n, amt.tokenIn, readings, USDG.token, closedFeed) : null;
-        const lpExtraUsdg = readings ? (split.total === 0 ? (lpFeeUsdg === null ? null : 0n) : usdgValue(amt.amountIn * lp * BigInt(split.extra), 1_000_000n * BigInt(split.total), amt.tokenIn, readings, USDG.token, closedFeed)) : null;
+        // a swap paid in USDG is worth its USDG even when the feeds of that block cannot be read
+        const rd = readings ?? new Map<string, AssetReading>();
+        const lpFeeUsdg = usdgValue(amt.amountIn * lp, 1_000_000n, amt.tokenIn, rd, USDG.token, closedFeed);
+        const lpExtraUsdg = split.total === 0 ? (lpFeeUsdg === null ? null : 0n) : usdgValue(amt.amountIn * lp * BigInt(split.extra), 1_000_000n * BigInt(split.total), amt.tokenIn, rd, USDG.token, closedFeed);
         const poolX96 = sqrtToPriceX96(BigInt(s.sqrt));
         const abs = (v: bigint) => (v < 0n ? -v : v);
         insert.run(
