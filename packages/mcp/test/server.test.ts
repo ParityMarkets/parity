@@ -60,7 +60,7 @@ describe("parity MCP server", () => {
   it("lists its tools", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_swap", "price_gap_board", "quote", "rate_tape", "swap_guard"]);
+    expect(names).toEqual(["best_route", "fee_model", "gap_replay", "kept_for_lps", "listed_tokens", "market_clock", "pools", "practice_balance", "practice_swap", "prepare_route", "prepare_swap", "price_gap_board", "quote", "rate_tape", "swap_guard"]);
   });
   it("reads the clock: Saturday noon in New York is the weekend", async () => {
     const c = await connect();
@@ -117,6 +117,8 @@ describe("parity MCP server", () => {
       const u = new URL(url);
       if (u.pathname === "/api/venues") return new Response(JSON.stringify([V3, AERO]));
       if (u.pathname === "/api/board") return new Response(JSON.stringify({ at: now, block: 9, rows: [{ symbol: "NVDA", widestBps: 12, venues: [] }, { symbol: "SPY", widestBps: 3, venues: [] }] }));
+      // the aggregators are down in this test: the direct route still answers
+      if (u.hostname !== "engine.test") return new Response("{}", { status: 503 });
       return fakeFetch(url);
     }) as typeof fetch;
     const routeChain = {
@@ -133,22 +135,27 @@ describe("parity MCP server", () => {
     } as unknown as PublicClient;
     const [a, b] = InMemoryTransport.createLinkedPair();
     const parity = new Parity({ engineUrl: "http://engine.test/api", client: routeChain, fetch: routeFetch });
-    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: routeFetch, router: true }).connect(b);
+    await createServer({ engineUrl: "http://engine.test/api", parity, fetch: routeFetch }).connect(b);
     const c = new Client({ name: "test", version: "1" });
     await c.connect(a);
     const r = json(await c.callTool({ name: "best_route", arguments: { side: "buy", stock: "NVDA", amount: "1300" } }));
-    expect(r.realPrice.price).toBe("130 USDG per NVDA");
-    expect(r.venues).toHaveLength(1);
-    expect(r.venues[0].vsRealPrice).toBe("+0.20%");
-    expect(r.venues[0].picked).toBe(true);
-    expect(r.notRouted[0].pool).toBe("Aero, 0.05%");
-    expect(r.amountOut).toBe("9.97002 NVDA"); // 9.98 less the 0.10% router fee
+    expect(r.realPrice).toMatchObject({ price: "130", unit: "USDG per NVDA", fresh: true });
+    expect(r.band.maxCostPct).toBe("1.00");
+    expect(r.pools).toHaveLength(1);
+    expect(r.pools[0].vsRealPrice).toBe("+0.20%");
+    expect(r.pools[0].inDirectRoute).toBe(true);
+    expect(r.pick).toMatchObject({ via: "direct", amountOut: "9.97002", routerFeeOn: "out" }); // 9.98 less the 0.10% router fee
+    expect(r.routes.map((x: { via: string }) => x.via)).toEqual(["direct", "kyberswap", "openocean", "lifi"]);
+    expect(r.routes.slice(1).every((x: { error: string | null }) => !!x.error)).toBe(true);
     expect(r.blocked).toBeNull();
     const p = json(await c.callTool({ name: "prepare_route", arguments: { side: "buy", stock: "NVDA", amount: "1300", trader: "0x1111111111111111111111111111111111111111" } }));
+    expect(p.ok).toBe(true);
+    expect(p.via).toBe("direct");
+    expect(p.checks.map((x: { id: string }) => x.id)).toEqual(["price", "stock", "band", "contract", "funds", "simulation"]);
     expect(p.transactions).toHaveLength(3); // two approvals and the routed swap
     expect(p.transactions[2].to).toBe("0x204faca1764b154221e35c0d20abb3c525710498");
     expect(p.transactions[2].value).toBe("0");
-    expect(p.minOut).toBe("9.9201699"); // less 0.5% slippage, rounded down
+    expect(p.minOut).toBe("9.9201699"); // less 0.5% slippage, rounded down: well above the real-price floor
     const board = json(await c.callTool({ name: "price_gap_board", arguments: { stock: "spy" } }));
     expect(board.rows.map((x: { symbol: string }) => x.symbol)).toEqual(["SPY"]);
   });
