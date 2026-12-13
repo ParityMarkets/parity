@@ -287,6 +287,9 @@ interface SimCall {
 }
 
 const hex = (v: bigint) => "0x" + v.toString(16);
+const ETH_OUT = "0x0000000000000000000000000000000000000000";
+const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
+const ETH_BALANCE_ABI = parseAbi(["function getEthBalance(address) view returns (uint256)"]);
 
 /** Simulates the exact swap transaction (same target, calldata and value, sent from the trader) on the latest block
  *  with eth_simulateV1. Approvals the wallet still has to make are run first, in order, the way the wallet will send
@@ -297,7 +300,11 @@ export async function simulateSwap(
 ): Promise<Simulation> {
   const approvals = a.approvals ?? [];
   const call = (t: TxLike) => ({ from: a.trader, to: t.to, data: t.data, value: hex(t.value) });
-  const balance = { from: a.trader, to: a.tokenOut, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "balanceOf", args: [a.trader] }), value: "0x0" };
+  // ETH out (the zero address) is read through Multicall3's getEthBalance; gas is free in the simulation
+  const balance =
+    a.tokenOut === ETH_OUT
+      ? { from: a.trader, to: MULTICALL3, data: encodeFunctionData({ abi: ETH_BALANCE_ABI, functionName: "getEthBalance", args: [a.trader] }), value: "0x0" }
+      : { from: a.trader, to: a.tokenOut, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "balanceOf", args: [a.trader] }), value: "0x0" };
   const calls = [...approvals.map(call), balance, call(a.tx), balance];
   const fail = (code: RevertCode, block: number | null, exact = true): Simulation => ({ ok: false, block, amountOut: null, amountOutText: null, fees: [], approvalsFirst: approvals.length, code, reason: revertText(code, a.names), exact });
   let blocks: { number?: string; calls?: SimCall[] }[];

@@ -1,18 +1,22 @@
-// The real-price router: quote every pool that trades a listed stock against USDG or ETH, measure each against the
-// real price, pick the best one (or a split, when that is clearly better), and build one Universal Router transaction
-// for the trader's own wallet. Read only: nothing here signs or sends.
+// The real-price router: quote every venue that trades a listed stock against USDG or ETH on Robinhood Chain, measure
+// each against the real price, refuse any route too far from it, and build the winner's transaction for the trader's
+// own wallet. Read only: nothing here signs or sends.
 //
 // Step by step:
-//   1. the pools: every venue that pairs the stock with USDG (or WETH and ETH) on Robinhood Chain, from the engine or
-//      straight from the exchanges' factories;
-//   2. the real price: the stock's price feed (its 24/7 feed while the market is closed) and the USDG or ETH feed,
+//   1. the pools: every Uniswap v2, v3 and v4 pool and Parity pool that pairs the stock with USDG (or WETH and ETH),
+//      from the engine or straight from the factories, quoted directly through Uniswap's own quoters;
+//   2. the aggregators: KyberSwap, OpenOcean and LI.FI, which reach the other exchanges on the chain (Aero, Ramses,
+//      Up, Alandale, Nami, Pancake, Sushi and more) and split a swap across them;
+//   3. the real price: the stock's price feed (its 24/7 feed while the market is closed) and the USDG or ETH feed,
 //      checked for freshness the way the Parity hook checks it;
-//   3. a quote from every routable pool for the whole amount (Uniswap's own quoters, so each pool's fee and hook are
-//      included), and each one's effective price against the real price;
-//   4. the pick: the pool that gives the most, which is the price nearest the real price or better than it. Up to three
-//      pools share the swap only when the split gives clearly more (SPLIT_MIN_GAIN_BPS);
-//   5. the transaction: one Universal Router call that swaps, pays the router fee (PAY_PORTION) and sends the rest to
-//      the trader with a minimum (SWEEP). The trader's wallet signs it.
+//   4. the direct route: the pool that gives the most, or up to three pools sharing the swap when that gives clearly
+//      more (SPLIT_MIN_GAIN_BPS);
+//   5. the pick: whichever route returns the most to the trader after every fee, the router fee included;
+//   6. the real-price check: a route that gives up more than ROUTE_BAND_BPS against the real price is refused, and
+//      the minimum out of the one that is sent never sits below that line (the real-price floor), so a fill that
+//      would land outside it reverts on chain;
+//   7. the transaction: one Universal Router call for the direct route (it swaps, pays the router fee with
+//      PAY_PORTION and sends the rest with a minimum), or the aggregator's own call with its own fee setting.
 import { encodeAbiParameters, encodeFunctionData, encodePacked, parseAbi, type Hex, type PublicClient } from "viem";
 import { ASSETS, UNISWAP, assetBySymbol, type ListedAsset } from "./addresses.js";
 import { liveSecondsBetween, sessionAt } from "./clock.js";
@@ -20,19 +24,26 @@ import { formatFixed, parseFixed } from "./math.js";
 import { ROUTER_HAS_HOP_FLOOR, UR_COMMANDS, V4_ACTIONS, encodeExactInSingle } from "./router.js";
 import { QUOTER_ABI, UNIVERSAL_ROUTER_ABI } from "./uniswap.js";
 import { NATIVE, discoverFactoryVenues, type Venue } from "./venues.js";
+import { AGGREGATOR_IDS, LIFI_FEE_ON, quoteAggregators, type AggregatorId, type AggregatorQuote, type FeeSide } from "./aggregators.js";
 
 /** The router fee, in basis points of what the swap returns: 10 = 0.10%. The one number to change. */
 export const ROUTER_FEE_BIPS = 10;
 /** Where the router fee is paid. */
 export const ROUTER_FEE_RECIPIENT = "0x63f840B0bbD179c65a1151A9c27BCaF1e0e6b289" as const;
-/** A route further than this from the real price (on the trader's side, in basis points) is not sent. */
-export const ROUTE_MAX_COST_BPS = 300;
+/** The real-price band: a route that gives up more than this against the real price (in basis points) is refused,
+ *  and no route is sent with a minimum below what the amount fetches at the real price less this much. */
+export const ROUTE_BAND_BPS = 100;
+/** The same band, under its earlier name. */
+export const ROUTE_MAX_COST_BPS = ROUTE_BAND_BPS;
 /** A split is used only when it returns at least this much more than the best single pool, in basis points. */
 export const SPLIT_MIN_GAIN_BPS = 5;
 /** The split is searched in tenths of the amount, over the best few pools, with at most three legs. */
 export const SPLIT_STEPS = 10;
 export const SPLIT_CANDIDATES = 4;
 export const SPLIT_MAX_LEGS = 3;
+/** Single-exchange readings further than this from the real price (basis points) are pools too thin for the amount,
+ *  and are left out of `elsewhere`. */
+export const ELSEWHERE_MAX_BPS = 1_000;
 
 /** The Universal Router's own recipient codes (ActionConstants). */
 export const MSG_SENDER = "0x0000000000000000000000000000000000000001" as const;
@@ -84,6 +95,37 @@ export interface RouteLeg {
   amountOut: bigint;
 }
 
+/** "direct": Uniswap and Parity pools through the Universal Router; otherwise the aggregator that carries the route. */
+export type RouteVia = "direct" | AggregatorId;
+
+/** One complete way to make the swap, set against the real price. */
+export interface RouteOption {
+  via: RouteVia;
+  /** "Uniswap and Parity pools", "KyberSwap", ... */
+  name: string;
+  /** what the trader receives, after every fee (the router fee included); 0 when it could not quote */
+  amountOut: bigint;
+  /** the router fee in this route, in the token sold ("in") or bought ("out"); 0 when the venue takes none */
+  routerFee: bigint;
+  routerFeeSide: FeeSide;
+  /** the route's price against the real price, signed, and what the trader gives up against it (basis points) */
+  vsRealBps: number | null;
+  costBps: number | null;
+  /** within the real-price band */
+  inBand: boolean;
+  /** the exchanges the route goes through */
+  exchanges: string[];
+  error: string | null;
+}
+
+/** One exchange's price for the whole amount, read through OpenOcean, before any router fee. */
+export interface ExchangeReading {
+  name: string;
+  amountOut: bigint;
+  vsRealBps: number | null;
+  costBps: number | null;
+}
+
 export interface BestRoute {
   side: RouteSide;
   stock: ListedAsset;
@@ -94,19 +136,33 @@ export interface BestRoute {
   amountIn: bigint;
   amountInText: string;
   real: RealPrice | null;
-  /** every pool quoted for the whole amount, best first, then the ones that could not fill it */
+  /** every pool quoted directly for the whole amount, best first, then the ones that could not fill it */
   venues: VenueQuote[];
-  /** pools on other exchanges that trade the pair but cannot be routed to */
+  /** pools on other exchanges that the Universal Router cannot reach (the aggregators can) */
   shown: Venue[];
+  /** the direct route: one pool, or up to three sharing the swap */
   legs: RouteLeg[];
   split: boolean;
   /** how much more the split returns than the best single pool, in basis points (0 when not split) */
   splitGainBps: number;
-  /** before the router fee */
+  /** every complete route, best first (the direct route and each aggregator), then the ones that could not quote */
+  options: RouteOption[];
+  /** the aggregators' raw quotes, kept for building the transaction */
+  aggregatorQuotes: AggregatorQuote[];
+  /** what each exchange on the chain gives for the whole amount on its own, best first */
+  elsewhere: ExchangeReading[];
+  /** the route picked, or null when nothing can fill the swap */
+  via: RouteVia | null;
+  viaName: string | null;
+  /** the real-price band, in basis points, and the least the swap may return under it (0 without a real price) */
+  bandBps: number;
+  floorOut: bigint;
+  /** the picked route: before the router fee (for a fee taken on the output) */
   grossOut: bigint;
   routerFee: bigint;
+  routerFeeSide: FeeSide;
   routerFeeBips: number;
-  /** after the router fee: what the trader receives at the quote */
+  /** after every fee: what the trader receives at the quote */
   amountOut: bigint;
   amountOutText: string;
   /** the whole route's effective price, router fee included, and its distance from the real price */
@@ -261,11 +317,22 @@ export interface BestRouteArgs {
   amount: string;
   venues: readonly Venue[];
   now: number;
+  /** the real-price band in basis points (ROUTE_BAND_BPS by default) */
   maxCostBps?: number;
+  /** a fetch for the aggregators' APIs; without one (or with `aggregators: false`) only the pools are quoted */
+  fetch?: typeof fetch;
+  aggregators?: readonly AggregatorId[] | false;
+  /** aggregator quotes already fetched, used instead of asking */
+  quotes?: AggregatorQuote[];
+  /** LI.FI's integrator fee (needs a registered integrator) */
+  lifiFee?: boolean;
 }
 
-/** Quote every routable pool, measure each against the real price, pick the best single pool or a clearly better
- *  split, and work out the router fee and what the trader receives. */
+const DIRECT_NAME = "Uniswap and Parity pools";
+const big0 = (a: bigint, b: bigint) => (b > a ? 1 : b < a ? -1 : 0);
+
+/** Quote every pool directly and every aggregator, measure each route against the real price, pick the one that
+ *  returns the most after every fee, and refuse it when it sits outside the real-price band. */
 export async function findBestRoute(client: Pick<PublicClient, "multicall">, a: BestRouteArgs): Promise<BestRoute> {
   const stock = a.stock;
   if (stock.kind !== "stock") throw new Error(`${stock.symbol} is not a stock token`);
@@ -277,19 +344,30 @@ export async function findBestRoute(client: Pick<PublicClient, "multicall">, a: 
   if (amountIn <= 0n) throw new Error("amount must be above zero");
   const all = venuesFor(a.venues, stock, a.with);
   const routable = all.filter((v) => v.routable);
-  // other exchanges are named under the quote; v4 pools behind an unknown hook are left out altogether
+  // other exchanges are reached through the aggregators; v4 pools behind an unknown hook are left out altogether
   const shown = all.filter((v) => !v.routable && !v.key);
-  const real = await readRealPrice(client, stock, a.with, a.now);
-  const fair = real ? fairOut(a.side, amountIn, stock, quoteDecimals, real) : 0n;
+  const band = a.maxCostBps ?? ROUTE_BAND_BPS;
 
-  // every routable pool for the whole amount
-  const full = routable.length ? ((await client.multicall({ contracts: routable.map((v) => quoteCall(v, a.side, amountIn)) as never, allowFailure: true })) as unknown as { status: string; result?: unknown }[]) : [];
+  // the aggregators run while the chain is read
+  const ids = a.aggregators === false ? [] : a.aggregators ?? AGGREGATOR_IDS;
+  const aggP: Promise<AggregatorQuote[]> = a.quotes
+    ? Promise.resolve(a.quotes)
+    : a.fetch && ids.length
+      ? quoteAggregators(a.fetch, { side: a.side, sell: sell.token, buy: buy.token, amountIn, feeBips: ROUTER_FEE_BIPS, feeRecipient: ROUTER_FEE_RECIPIENT, lifiFee: a.lifiFee ?? LIFI_FEE_ON }, ids)
+      : Promise.resolve([]);
+
+  const [real, full] = await Promise.all([
+    readRealPrice(client, stock, a.with, a.now),
+    routable.length ? ((client.multicall({ contracts: routable.map((v) => quoteCall(v, a.side, amountIn)) as never, allowFailure: true }) as unknown) as Promise<{ status: string; result?: unknown }[]>) : Promise.resolve([] as { status: string; result?: unknown }[]),
+  ]);
+  const fair = real ? fairOut(a.side, amountIn, stock, quoteDecimals, real) : 0n;
+  const floorOut = real ? (fair * BigInt(10_000 - Math.max(0, Math.min(10_000, band)))) / 10_000n : 0n;
   const quotes: VenueQuote[] = routable.map((venue, i) => {
     const out = outOf(venue, full[i]);
     const m = real && out > 0n ? measure(a.side, amountIn, out, fair) : null;
     return { venue, amountIn, amountOut: out, price: out > 0n ? effectivePrice(a.side, amountIn, out, stock, quoteDecimals) : null, vsRealBps: m?.vsRealBps ?? null, costBps: m?.costBps ?? null, error: out > 0n ? null : "cannot fill this amount" };
   });
-  quotes.sort((x, y) => (y.amountOut > x.amountOut ? 1 : y.amountOut < x.amountOut ? -1 : 0));
+  quotes.sort((x, y) => big0(x.amountOut, y.amountOut));
   const filled = quotes.filter((q) => q.amountOut > 0n);
 
   let legs: RouteLeg[] = filled.length ? [{ venue: filled[0]!.venue, share: SPLIT_STEPS, amountIn, amountOut: filled[0]!.amountOut }] : [];
@@ -319,16 +397,45 @@ export async function findBestRoute(client: Pick<PublicClient, "multicall">, a: 
     }
   }
 
-  const routerFee = (gross * BigInt(ROUTER_FEE_BIPS)) / 10_000n;
-  const amountOut = gross - routerFee;
+  // every complete route, measured the same way: what reaches the trader after every fee, against the real price
+  const judge = (out: bigint) => {
+    const m = real && out > 0n ? measure(a.side, amountIn, out, fair) : null;
+    return { vsRealBps: m?.vsRealBps ?? null, costBps: m?.costBps ?? null, inBand: !!m && m.costBps <= band };
+  };
+  const options: RouteOption[] = [];
+  if (legs.length) {
+    const fee = (gross * BigInt(ROUTER_FEE_BIPS)) / 10_000n;
+    options.push({ via: "direct", name: DIRECT_NAME, amountOut: gross - fee, routerFee: fee, routerFeeSide: "out", ...judge(gross - fee), exchanges: [...new Set(legs.map((l) => l.venue.label))], error: null });
+  } else {
+    options.push({ via: "direct", name: DIRECT_NAME, amountOut: 0n, routerFee: 0n, routerFeeSide: "none", vsRealBps: null, costBps: null, inBand: false, exchanges: [], error: routable.length ? "no pool can fill this amount" : "no pool trades this pair" });
+  }
+  const aggQuotes = await aggP;
+  for (const q of aggQuotes) options.push({ via: q.id, name: q.name, amountOut: q.amountOut, routerFee: q.routerFee, routerFeeSide: q.routerFeeSide, ...judge(q.amountOut), exchanges: q.exchanges, error: q.error ?? (q.amountOut > 0n ? null : "no route") });
+  options.sort((x, y) => big0(x.amountOut, y.amountOut));
+  const ready = options.filter((o) => o.amountOut > 0n && !o.error);
+  const pick = ready[0] ?? null;
+
+  // each exchange on its own, from OpenOcean's reading of the same amount
+  const oo = aggQuotes.find((q) => q.id === "openocean" && q.perExchange?.length);
+  const elsewhere: ExchangeReading[] = (oo?.perExchange ?? [])
+    .filter((x) => x.amountOut > 0n)
+    .map((x) => ({ name: x.name, amountOut: x.amountOut, ...judge(x.amountOut) }))
+    .map(({ inBand: _b, ...x }) => x)
+    .filter((x) => x.vsRealBps !== null && Math.abs(x.vsRealBps) <= ELSEWHERE_MAX_BPS)
+    .sort((x, y) => big0(x.amountOut, y.amountOut));
+
+  const amountOut = pick?.amountOut ?? 0n;
+  const routerFee = pick?.routerFee ?? 0n;
+  const grossOut = pick ? (pick.routerFeeSide === "out" ? amountOut + routerFee : amountOut) : 0n;
   const m = real && amountOut > 0n ? measure(a.side, amountIn, amountOut, fair) : null;
-  const max = a.maxCostBps ?? ROUTE_MAX_COST_BPS;
+  const pctText = (bps: number) => `${(bps / 100).toFixed(2)}%`;
   let blocked: string | null = null;
   if (!real) blocked = "The real price cannot be read right now, so the router does not send swaps.";
   else if (real.paused) blocked = `Robinhood has paused ${stock.symbol} on chain right now.`;
   else if (!real.fresh) blocked = `The price feed for ${stock.symbol} is out of date, so the swap cannot be checked against the real price.`;
-  else if (!legs.length) blocked = routable.length ? "No pool can fill this amount right now. Try a smaller amount." : `No pool the router can use trades ${stock.symbol} against ${a.with} yet.`;
-  else if (m && m.costBps > max) blocked = `The best route is ${(m.costBps / 100).toFixed(2)}% worse than the real price, more than the ${(max / 100).toFixed(2)}% the router allows. Try a smaller amount.`;
+  else if (!pick) blocked = routable.length || aggQuotes.length ? "No venue can fill this amount right now. Try a smaller amount." : `No pool the router can use trades ${stock.symbol} against ${a.with} yet.`;
+  else if (m && m.costBps > band)
+    blocked = `Refused: the best route found, ${pick.name}, gives up ${pctText(m.costBps)} against the real price, more than the ${pctText(band)} the router allows. No other venue that answered comes closer. A smaller amount moves the price less.`;
   return {
     side: a.side,
     stock,
@@ -343,8 +450,16 @@ export async function findBestRoute(client: Pick<PublicClient, "multicall">, a: 
     legs,
     split: legs.length > 1,
     splitGainBps,
-    grossOut: gross,
+    options: [...ready, ...options.filter((o) => !ready.includes(o))],
+    aggregatorQuotes: aggQuotes,
+    elsewhere,
+    via: pick?.via ?? null,
+    viaName: pick?.name ?? null,
+    bandBps: band,
+    floorOut,
+    grossOut,
     routerFee,
+    routerFeeSide: pick?.routerFeeSide ?? "none",
     routerFeeBips: ROUTER_FEE_BIPS,
     amountOut,
     amountOutText: formatFixed(amountOut, buy.decimals),
@@ -356,9 +471,50 @@ export async function findBestRoute(client: Pick<PublicClient, "multicall">, a: 
   };
 }
 
-/** The least the route may return: the quote after the router fee, less `slippageBps` (rounded down). */
-export function routeMinOut(r: Pick<BestRoute, "amountOut">, slippageBps: number): bigint {
-  return (r.amountOut * BigInt(10_000 - Math.max(0, Math.min(5_000, Math.floor(slippageBps))))) / 10_000n;
+/** The decimals and symbol of the token a route's router fee is paid in. */
+export function routerFeeToken(r: Pick<BestRoute, "routerFeeSide" | "sell" | "buy">): { symbol: string; decimals: number } {
+  return r.routerFeeSide === "in" ? r.sell : r.buy;
+}
+
+/** The least the route may return: the quote after every fee, less `slippageBps` (rounded down), and never below
+ *  the real-price floor (what the amount fetches at the real price, less the band). Near the edge of the band the
+ *  floor leaves less room than the slippage, and a fill outside the band reverts. */
+export function routeMinOut(r: Pick<BestRoute, "amountOut"> & { floorOut?: bigint }, slippageBps: number): bigint {
+  const slip = (r.amountOut * BigInt(10_000 - Math.max(0, Math.min(5_000, Math.floor(slippageBps))))) / 10_000n;
+  const floor = r.floorOut ?? 0n;
+  return floor > slip && floor <= r.amountOut ? floor : slip;
+}
+
+/** True when the real-price floor, not the slippage, sets the route's minimum. */
+export function floorHolds(r: Pick<BestRoute, "amountOut"> & { floorOut?: bigint }, slippageBps: number): boolean {
+  const floor = r.floorOut ?? 0n;
+  return floor > 0n && routeMinOut(r, slippageBps) === floor && floor > (r.amountOut * BigInt(10_000 - Math.max(0, Math.min(5_000, Math.floor(slippageBps))))) / 10_000n;
+}
+
+const pctOf = (bps: number | null) => (bps === null ? null : `${bps >= 0 ? "+" : ""}${(bps / 100).toFixed(2)}%`);
+
+/** A route as plain JSON (decimal strings, no bigints): what the engine's /api/route and the MCP server return. */
+export function routeSummary(r: BestRoute, slippageBps = 50) {
+  const out = (x: bigint) => formatFixed(x, r.buy.decimals);
+  const fee = routerFeeToken(r);
+  const minOut = r.via ? routeMinOut(r, slippageBps) : 0n;
+  return {
+    side: r.side,
+    stock: r.stock.symbol,
+    with: r.with,
+    sell: { symbol: r.sell.symbol, amount: r.amountInText },
+    buy: { symbol: r.buy.symbol },
+    realPrice: r.real ? { price: r.real.price, unit: `${r.with} per ${r.stock.symbol}`, source: r.real.source, updatedAt: r.real.updatedAt, fresh: r.real.fresh, paused: r.real.paused } : null,
+    band: { maxCostPct: (r.bandBps / 100).toFixed(2), floorOut: r.real ? out(r.floorOut) : null },
+    pick: r.via ? { via: r.via, name: r.viaName, amountOut: r.amountOutText, price: r.price, vsRealPrice: pctOf(r.vsRealBps), cost: pctOf(r.costBps), routerFee: `${formatFixed(r.routerFee, fee.decimals)} ${fee.symbol}`, routerFeeOn: r.routerFeeSide, minOut: out(minOut), minOutAtSlippageBps: slippageBps, floorHolds: floorHolds(r, slippageBps) } : null,
+    routes: r.options.map((o) => ({ via: o.via, name: o.name, amountOut: o.amountOut > 0n ? out(o.amountOut) : null, vsRealPrice: pctOf(o.vsRealBps), cost: pctOf(o.costBps), inBand: o.inBand, routerFeeOn: o.routerFeeSide, exchanges: o.exchanges, error: o.error, picked: o.via === r.via })),
+    pools: r.venues.map((q) => ({ pool: q.venue.label, quote: q.venue.quote, id: q.venue.id, amountOut: q.amountOut > 0n ? out(q.amountOut) : null, price: q.price, vsRealPrice: pctOf(q.vsRealBps), inDirectRoute: r.legs.some((l) => l.venue.id === q.venue.id) })),
+    directRoute: r.legs.map((l) => ({ pool: l.venue.label, share: `${l.share * 10}%`, amountIn: formatFixed(l.amountIn, r.sell.decimals), amountOut: out(l.amountOut) })),
+    split: r.split,
+    exchanges: r.elsewhere.map((x) => ({ name: x.name, amountOut: out(x.amountOut), vsRealPrice: pctOf(x.vsRealBps) })),
+    blocked: r.blocked,
+    quotedAt: r.quotedAt,
+  };
 }
 
 const enc = encodeAbiParameters;

@@ -10,8 +10,9 @@ import { formatFixed, parseFixed } from "./math.js";
 import { buildSwapCalldata, encodeExactIn, encodeExactInSingle, ROUTER_HAS_HOP_FLOOR, type Hop } from "./router.js";
 import { ERC20_ABI, PERMIT2_ABI, QUOTER_ABI, type PoolKey } from "./uniswap.js";
 import { KEPT_RANGES, type GapClosures, type GapReplay, type KeptRange, type KeptSummary } from "./kept.js";
-import { buildRouteCalldata, findBestRoute, routeMinOut, venuesOnChain, type BestRoute, type RouteSide, type RouteWith } from "./bestroute.js";
-import { pairSides, v4Venue, type Venue } from "./venues.js";
+import { buildRouteCalldata, findBestRoute, floorHolds, measure, fairOut, routeMinOut, ROUTER_FEE_BIPS, ROUTER_FEE_RECIPIENT, venuesOnChain, type BestRoute, type RouteSide, type RouteVia, type RouteWith } from "./bestroute.js";
+import { AGGREGATORS, buildAggregatorTx, LIFI_FEE_ON, slippageFor, type AggregatorId } from "./aggregators.js";
+import { NATIVE, pairSides, v4Venue, type Venue } from "./venues.js";
 import { buildChecks, describeFee, equivalentInput, faultOutFromQuote, faultTotal, GuardReader, PIPS_PER_ONE, revertText, shieldFloor, shortAmount, simulateSwap, voterPart, type GuardCheck, type GuardFee, type HopReading, type Shield, type Simulation } from "./guard.js";
 import { buildReceipt, swapsFromLogs, type SwapReceipt } from "./receipt.js";
 
@@ -99,12 +100,45 @@ export interface GuardRecheck {
   warning: { kind: "moved" | "fee" | "fault" | "blocked"; text: string } | null;
 }
 
+export type RouteCheckId = "price" | "stock" | "band" | "contract" | "funds" | "simulation";
+export interface RouteCheck {
+  id: RouteCheckId;
+  label: string;
+  status: "pass" | "note" | "fail";
+  text: string;
+}
+
+/** A route made ready for the trader's wallet: the transactions, the minimum, and the checks run on them. `ok` is
+ *  the answer to "may the wallet open": no check failed and the exact transaction does not revert. */
+export interface PreparedRoute {
+  ok: boolean;
+  /** the first failed check, in plain words, or null */
+  reason: string | null;
+  via: RouteVia;
+  name: string;
+  /** approvals the trader still has to send, in order, then the swap */
+  approvals: TxRequest[];
+  tx: TxRequest;
+  minOut: bigint;
+  minOutText: string;
+  /** true when the real-price floor, not the slippage, sets the minimum */
+  floorHolds: boolean;
+  slippageBps: number;
+  simulation: Simulation | null;
+  checks: RouteCheck[];
+  trader: `0x${string}`;
+}
+
 export interface ParityOptions {
   /** The engine's API root, e.g. "https://<engine host>/api" (the site's own "/api/engine" works in a browser). */
   engineUrl?: string;
   rpcUrl?: string;
   client?: PublicClient;
   fetch?: typeof fetch;
+  /** which aggregators the router asks besides the pools (all three by default; false for the pools alone) */
+  aggregators?: readonly AggregatorId[] | false;
+  /** LI.FI's integrator fee, once an integrator is registered with LI.FI for the router fee wallet */
+  lifiFee?: boolean;
 }
 
 const toFee = (q: Record<string, unknown>): FeePreview => ({
@@ -136,11 +170,15 @@ export class Parity {
   private f: typeof fetch;
   private poolCache: { at: number; pools: PoolInfo[] } | null = null;
   private reader: GuardReader | null = null;
+  private aggregators: readonly AggregatorId[] | false;
+  private lifiFee: boolean;
 
   constructor(o: ParityOptions = {}) {
     this.engineUrl = (o.engineUrl ?? "").replace(/\/$/, "");
     this.client = o.client ?? (createPublicClient({ chain: robinhoodChain, transport: http(o.rpcUrl ?? PUBLIC_RPC, { timeout: 20_000 }) }) as PublicClient);
     this.f = o.fetch ?? ((input, init) => fetch(input, init)); // a bare fetch called as a method throws in browsers
+    this.aggregators = o.aggregators ?? ["kyberswap", "openocean", "lifi"];
+    this.lifiFee = o.lifiFee ?? LIFI_FEE_ON;
   }
 
   private async engine<T>(path: string): Promise<T> {
@@ -313,24 +351,103 @@ export class Parity {
   }
 
   /** The real-price router: buy or sell `amount` of `stock` (USDG or ETH on the other side), quoted on every pool
-   *  that trades it, each measured against the real price, and the best route picked (a split only when clearly
-   *  better). `amount` is what the trader sells: USDG or ETH for a buy, the stock for a sell. */
-  async bestRoute(args: { side: RouteSide; stock: string; with?: RouteWith; amount: string; maxCostBps?: number; venues?: Venue[] }): Promise<BestRoute> {
+   *  that trades it and through every aggregator, each measured against the real price, and the route that returns
+   *  the most picked (a split across pools when clearly better). A route outside the real-price band is refused.
+   *  `amount` is what the trader sells: USDG or ETH for a buy, the stock for a sell. */
+  async bestRoute(args: { side: RouteSide; stock: string; with?: RouteWith; amount: string; maxCostBps?: number; venues?: Venue[]; aggregators?: readonly AggregatorId[] | false }): Promise<BestRoute> {
     const stock = this.resolve(args.stock);
-    const venues = args.venues ?? (await this.venues(stock.symbol));
-    const now = await this.chainTime().catch(() => Math.floor(Date.now() / 1000));
-    return findBestRoute(this.client, { side: args.side, stock, with: args.with ?? "USDG", amount: args.amount, venues, now, maxCostBps: args.maxCostBps });
+    const [venues, now] = await Promise.all([args.venues ?? this.venues(stock.symbol), this.chainTime().catch(() => Math.floor(Date.now() / 1000))]);
+    return findBestRoute(this.client, { side: args.side, stock, with: args.with ?? "USDG", amount: args.amount, venues, now, maxCostBps: args.maxCostBps, fetch: this.f, aggregators: args.aggregators ?? this.aggregators, lifiFee: this.lifiFee });
   }
 
-  /** The Universal Router transaction for a route: the swaps, the router fee and the rest to the sender, with a
-   *  minimum of the quote less `slippageBps`. ETH is sent as the call's value. Throws when the route is blocked. */
+  /** The Universal Router transaction for a direct route: the swaps, the router fee and the rest to the sender, with
+   *  a minimum of the quote less `slippageBps`, never below the real-price floor. ETH is sent as the call's value.
+   *  Throws when the route is blocked or goes through an aggregator (use `prepareRoute`). */
   prepareBestRoute(r: BestRoute, o: { slippageBps?: number; deadlineSeconds?: number; now?: number } = {}): TxRequest {
     if (r.blocked) throw new Error(r.blocked);
+    if (r.via && r.via !== "direct") throw new Error(`this route goes through ${r.viaName}: prepareRoute builds it`);
     const minOut = routeMinOut(r, o.slippageBps ?? 50);
     const deadline = BigInt((o.now ?? Math.floor(Date.now() / 1000)) + (o.deadlineSeconds ?? 900));
     const { data, value } = buildRouteCalldata({ legs: r.legs, side: r.side, eth: r.with === "ETH", stock: r.stock.token, minOut, deadline });
     const where = r.legs.map((l) => l.venue.name).filter((n, i, x) => x.indexOf(n) === i).join(" and ");
     return { to: UNISWAP.universalRouter as `0x${string}`, data, value, description: `${r.side === "buy" ? "Buy" : "Sell"} ${r.side === "buy" ? `${r.stock.symbol} with ${r.amountInText} ${r.sell.symbol}` : `${r.amountInText} ${r.stock.symbol}`} on ${where}, for at least ${formatFixed(minOut, r.buy.decimals)} ${r.buy.symbol}` };
+  }
+
+  /** The route made ready for `trader`'s wallet: the approvals still needed, the swap (the Universal Router for a
+   *  direct route, or the aggregator's own contract, its address checked), a minimum never below the real-price
+   *  floor, and the exact transaction simulated from the trader's address on the latest block. Nothing is signed. */
+  async prepareRoute(r: BestRoute, o: { trader: `0x${string}`; slippageBps?: number; deadlineSeconds?: number; now?: number; simulate?: boolean }): Promise<PreparedRoute> {
+    if (r.blocked || !r.via) throw new Error(r.blocked ?? "no route to prepare");
+    const trader = o.trader.toLowerCase() as `0x${string}`;
+    const slippageBps = o.slippageBps ?? 50;
+    const now = o.now ?? (await this.chainTime().catch(() => Math.floor(Date.now() / 1000)));
+    const minOut = routeMinOut(r, slippageBps);
+    const ethIn = r.sell.token === NATIVE;
+    const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+    const amt = (x: bigint) => `${shortAmount(formatFixed(x, r.buy.decimals))} ${r.buy.symbol}`;
+    let tx: TxRequest;
+    let approvals: TxRequest[];
+    let target: string;
+    let txMin = minOut;
+    if (r.via === "direct") {
+      tx = this.prepareBestRoute(r, { slippageBps, now, deadlineSeconds: o.deadlineSeconds });
+      approvals = ethIn ? [] : await this.approvals(trader, r.sell.token, r.amountIn);
+      target = `Uniswap's Universal Router (${UNISWAP.universalRouter})`;
+    } else {
+      const q = r.aggregatorQuotes.find((x) => x.id === r.via);
+      if (!q) throw new Error(`no ${r.viaName} quote to build`);
+      const info = AGGREGATORS[q.id];
+      const built = await buildAggregatorTx(this.f, q, { side: r.side, sell: r.sell.token, buy: r.buy.token, amountIn: r.amountIn, feeBips: ROUTER_FEE_BIPS, feeRecipient: ROUTER_FEE_RECIPIENT, lifiFee: this.lifiFee, trader, slippageBps: slippageFor(r.amountOut, minOut), deadline: now + (o.deadlineSeconds ?? 900) });
+      // a fresh build can come back lower than the quote: its minimum still must not cross the real-price floor
+      if (r.floorOut > 0n && built.minOut < r.floorOut) throw new Error(`The price moved since the quote: ${info.name}'s minimum would now sit below the real-price floor. Quote again.`);
+      tx = { to: built.to, data: built.data, value: built.value, description: `${r.side === "buy" ? "Buy" : "Sell"} ${r.side === "buy" ? `${r.stock.symbol} with ${r.amountInText} ${r.sell.symbol}` : `${r.amountInText} ${r.stock.symbol}`} through ${info.name}, for at least ${formatFixed(built.minOut, r.buy.decimals)} ${r.buy.symbol}` };
+      approvals = [];
+      if (!ethIn) {
+        const have = (await this.client.readContract({ address: r.sell.token, abi: ERC20_ABI, functionName: "allowance", args: [trader, built.spender] })) as bigint;
+        // exactly the amount sold, never an open-ended approval, for a contract that is not Uniswap's
+        if (have < r.amountIn) approvals.push({ to: r.sell.token, value: 0n, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [built.spender, r.amountIn] }), description: `Let ${info.name} move ${r.amountInText} ${r.sell.symbol}` });
+      }
+      target = `${info.name}'s own contract (${info.router})`;
+      txMin = built.minOut;
+    }
+    return this.checkRoute(r, { tx, approvals, minOut: txMin, slippageBps, trader, target, simulate: o.simulate ?? true, pct, amt });
+  }
+
+  private async checkRoute(r: BestRoute, a: { tx: TxRequest; approvals: TxRequest[]; minOut: bigint; slippageBps: number; trader: `0x${string}`; target: string; simulate: boolean; pct: (b: number) => string; amt: (x: bigint) => string }): Promise<PreparedRoute> {
+    const ethIn = r.sell.token === NATIVE;
+    const balance = await (ethIn ? this.client.getBalance({ address: a.trader }) : (this.client.readContract({ address: r.sell.token, abi: ERC20_ABI, functionName: "balanceOf", args: [a.trader] }) as Promise<bigint>)).catch(() => null);
+    const short = balance !== null && balance < r.amountIn;
+    const names = { sell: r.sell.symbol, buy: r.buy.symbol, stock: r.stock.symbol, minOut: formatFixed(a.minOut, r.buy.decimals), decimalsOut: r.buy.decimals };
+    // a wallet without the funds is told so plainly; the simulation would only fail the same way
+    let simulation: Simulation | null = null;
+    if (a.simulate && !short) {
+      try {
+        simulation = await simulateSwap(this.client, { tx: a.tx, trader: a.trader, tokenOut: r.buy.token, approvals: a.approvals, short, names });
+      } catch {
+        simulation = null;
+      }
+    }
+    const real = r.real!;
+    const checks: RouteCheck[] = [
+      { id: "price", label: "Real price", status: "pass", text: `${real.price} ${r.with} per ${r.stock.symbol}, from ${real.source === "closed-feed" ? "the 24/7 price feed while the market is closed" : "the stock's price feed"}.` },
+      { id: "stock", label: "Stock", status: "pass", text: `${r.stock.symbol} is trading on chain, not paused.` },
+      { id: "band", label: "Against the real price", status: "pass", text: `The route gives up ${a.pct(Math.max(0, r.costBps ?? 0))} against the real price, inside the ${a.pct(r.bandBps)} the router allows. The minimum, ${a.amt(a.minOut)}, ${floorHolds(r, a.slippageBps) ? "is held at the real-price floor" : "sits above the real-price floor"}, so a fill outside the band reverts.` },
+      { id: "contract", label: "Contract", status: "pass", text: `The swap calls ${a.target}.` },
+      short
+        ? { id: "funds", label: "Funds", status: "fail", text: `Not enough ${r.sell.symbol} in the wallet for this swap.` }
+        : { id: "funds", label: "Funds", status: a.approvals.length ? "note" : "pass", text: a.approvals.length ? `${a.approvals.length === 1 ? "One approval" : `${a.approvals.length} approvals`} first, then the swap.` : `The wallet holds the ${r.sell.symbol} and the approval is in place.` },
+    ];
+    if (a.simulate && !short && !simulation) checks.push({ id: "simulation", label: "Simulation", status: "note", text: "The node did not run the exact transaction just now; the minimum still holds on chain." });
+    if (simulation) {
+      const got = simulation.amountOut;
+      const fair = fairOut(r.side, r.amountIn, r.stock, r.with === "USDG" ? 6 : 18, real);
+      const m = got !== null && got > 0n ? measure(r.side, r.amountIn, got, fair) : null;
+      if (!simulation.ok) checks.push({ id: "simulation", label: "Simulation", status: short ? "note" : "fail", text: simulation.reason ?? "The swap would fail on chain right now." });
+      else if (m && m.costBps > r.bandBps) checks.push({ id: "simulation", label: "Simulation", status: "fail", text: `Run from your wallet it returns ${a.amt(got!)}, ${a.pct(m.costBps)} from the real price, outside the band. Quote again.` });
+      else checks.push({ id: "simulation", label: "Simulation", status: simulation.exact ? "pass" : "note", text: simulation.exact ? `Run from your wallet on block ${simulation.block}: you get ${got === null ? "the amount quoted" : a.amt(got)}${m ? `, ${a.pct(Math.max(0, m.costBps))} from the real price` : ""}.` : "This node cannot run the exact transaction; it was checked with a plain call." });
+    }
+    const failed = checks.find((c) => c.status === "fail");
+    return { ok: !failed, reason: failed?.text ?? null, via: r.via!, name: r.viaName!, approvals: a.approvals, tx: a.tx, minOut: a.minOut, minOutText: formatFixed(a.minOut, r.buy.decimals), floorHolds: floorHolds(r, a.slippageBps), slippageBps: a.slippageBps, simulation, checks, trader: a.trader };
   }
 
   /** The chain's own time: the latest block's timestamp. Deadlines are measured against it. */

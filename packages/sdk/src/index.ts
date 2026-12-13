@@ -11,6 +11,7 @@ export * from "./constants.js";
 export * from "./router.js";
 export * from "./venues.js";
 export * from "./bestroute.js";
+export * from "./aggregators.js";
 export * from "./guard.js";
 export * from "./receipt.js";
 export * from "./client.js";
