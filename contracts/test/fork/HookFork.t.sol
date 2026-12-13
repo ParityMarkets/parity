@@ -135,9 +135,12 @@ contract HookForkTest is ForkBase {
     function test_aMovedFeedMakesTheStaleSwapPay() public {
         if (!_setUp()) return;
         _open();
-        // the real feed answers 4% higher (a simulated move of the market while the pool stays put)
+        // the real feed answers 4% higher (a simulated move of the market while the pool stays put); the 24/7 feed
+        // too, since the hook reads that one while the market is closed (a fork taken on a weekend)
         (uint80 r, int256 a,, uint256 at, uint80 ans) = IChainlinkFeed(RH.FEED_NVDA).latestRoundData();
         vm.mockCall(RH.FEED_NVDA, abi.encodeCall(IChainlinkFeed.latestRoundData, ()), abi.encode(r, (a * 104) / 100, at, at, ans));
+        (uint80 r2, int256 a2,, uint256 at2, uint80 ans2) = IChainlinkFeed(RH.FEED_NVDA_247).latestRoundData();
+        vm.mockCall(RH.FEED_NVDA_247, abi.encodeCall(IChainlinkFeed.latestRoundData, ()), abi.encode(r2, (a2 * 104) / 100, at2, at2, ans2));
         (uint256 total, uint256 gap,) = _swap(true, 1_000e6);
         assertGt(gap, 30_000);
         assertGe(total, 500 + gap);
