@@ -57,6 +57,24 @@ export function urSwap(ctx, w, { stock, sell, amountIn, minOut = 0n, hopFloor })
   return sendData(ctx, w, T.UR, data);
 }
 
+/** Swap the NVDA/USDG Parity pool back to within 0.3% of the real price, in steps that shrink with the gap. Returns
+ *  the gap left, in basis points of the pool's raw price over the reference (USDG sorts first, so the raw price is
+ *  NVDA per USDG: above the reference means NVDA is cheap in the pool). */
+function recentre(ctx, w, hopFloor) {
+  let gapBps = 0;
+  for (let i = 0; i < 40; i++) {
+    const sqrt = BigInt(ctx.cast("call", sdk.UNISWAP.stateView, "getSlot0(bytes32)(uint160,int24,uint24,uint24)", ctx.pools.NVDA, "--rpc-url", ctx.RPC).split("\n")[0].split(" ")[0]);
+    const ref = BigInt(ctx.cast("call", ctx.env.PARITY_HOOK, "referencePrice(bytes32)(uint256,bool)", ctx.pools.NVDA, "--rpc-url", ctx.RPC).split("\n")[0].split(" ")[0]);
+    const pool = (sqrt * sqrt) >> 96n;
+    gapBps = Number(((pool - ref) * 10_000n) / ref);
+    if (Math.abs(gapBps) <= 30) return gapBps;
+    const usdg = BigInt(Math.max(20, Math.round(Math.abs(gapBps) * 2))) * 10n ** 6n;
+    if (gapBps > 0) urSwap(ctx, w, { stock: T.NVDA, sell: T.USDG, amountIn: usdg, hopFloor });
+    else urSwap(ctx, w, { stock: T.NVDA, sell: T.NVDA, amountIn: (usdg * 10n ** 12n) / 130n, hopFloor });
+  }
+  return gapBps;
+}
+
 function check(ctx, name, ok, detail = "") {
   ctx.results.push({ name, ok: !!ok, detail: String(detail) });
   ctx.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
@@ -264,6 +282,84 @@ export const router = {
     // a route further from the real price than allowed is not sent
     const tight = await sdk.findBestRoute(client, { side: "buy", stock: nvda, with: "USDG", amount: "1000", venues, now: chainNow(), maxCostBps: -500 });
     check(ctx, "router: a route too far from the real price is refused", !!tight.blocked, tight.blocked);
+
+    // the aggregators on the fork: their real quotes and transactions, built for this wallet and run on the copy
+    const parity = new sdk.Parity({ client, lifiFee: false });
+    const usdgFee = (r) => (r.buy.token === sdk.NATIVE ? ethBal(sdk.ROUTER_FEE_RECIPIENT) : bal(ctx, r.buy.token, sdk.ROUTER_FEE_RECIPIENT));
+    const runAgg = async (id, side, w2, amount) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await parity.bestRoute({ side, stock: "NVDA", with: w2, amount, venues: [], aggregators: [id], maxCostBps: 300 });
+        if (r.via !== id) {
+          ctx.log(`  ${id}: ${r.options.map((o) => `${o.via} ${o.error ?? "ok"}`).join(", ")}`);
+          continue;
+        }
+        const prep = await parity.prepareRoute(r, { trader: w.address, slippageBps: 100 });
+        if (!prep.ok) ctx.log(`  ${id}: attempt ${attempt + 1} stopped before the wallet: ${prep.reason}`);
+        const inTok = r.sell.token;
+        const outTok = r.buy.token;
+        const before = balOf(outTok, w.address);
+        const feeInBefore = inTok === sdk.NATIVE ? ethBal(sdk.ROUTER_FEE_RECIPIENT) : bal(ctx, inTok, sdk.ROUTER_FEE_RECIPIENT);
+        const feeOutBefore = usdgFee(r);
+        for (const a of prep.approvals) ctx.cast("send", a.to, a.data, "--private-key", w.key, "--rpc-url", ctx.RPC);
+        let rc;
+        try {
+          rc = JSON.parse(ctx.cast("send", prep.tx.to, prep.tx.data, "--value", prep.tx.value.toString(), "--private-key", w.key, "--rpc-url", ctx.RPC, "--json", "--gas-limit", "5000000"));
+        } catch (e) {
+          ctx.log(`  ${id}: attempt ${attempt + 1} reverted on the copy (${String(e.message).slice(0, 120)})`);
+          continue;
+        }
+        const gas = outTok === sdk.NATIVE ? BigInt(rc.gasUsed) * BigInt(rc.effectiveGasPrice) : 0n;
+        const got = balOf(outTok, w.address) - before + gas;
+        const feeIn = (inTok === sdk.NATIVE ? ethBal(sdk.ROUTER_FEE_RECIPIENT) : bal(ctx, inTok, sdk.ROUTER_FEE_RECIPIENT)) - feeInBefore;
+        const feeOut = usdgFee(r) - feeOutBefore;
+        if (rc.status !== "0x1") {
+          ctx.log(`  ${id}: attempt ${attempt + 1} reverted on the copy (tx ${rc.transactionHash}, through ${r.options.find((x) => x.via === id)?.exchanges.join(", ")})`);
+          continue;
+        }
+        return { r, prep, got, feeIn, feeOut };
+      }
+      return null;
+    };
+    const k = await runAgg("kyberswap", "buy", "USDG", "500");
+    check(ctx, "router: KyberSwap's route, checked and simulated, lands on the copy with the router fee paid on the output", k && k.prep.ok && k.prep.tx.to === sdk.AGGREGATORS.kyberswap.router && k.got >= k.prep.minOut && k.got >= k.r.floorOut && k.feeOut > 0n && k.feeOut * 10_000n >= (k.got * 9n) / 1n, k ? `${sdk.formatFixed(k.got, 18)} NVDA for 500 USDG (minimum ${k.prep.minOutText}), router fee ${sdk.formatFixed(k.feeOut, 18)} NVDA to the fee wallet, checks ${k.prep.checks.map((c) => `${c.id}:${c.status}`).join(" ")}` : "no KyberSwap route ran on the copy");
+    const o = await runAgg("openocean", "sell", "USDG", "2");
+    check(ctx, "router: OpenOcean's route lands on the copy with the router fee paid on the input", o && o.prep.ok && o.prep.tx.to === sdk.AGGREGATORS.openocean.router && o.got >= o.prep.minOut && o.feeIn > 0n, o ? `${sdk.formatFixed(o.got, 6)} USDG for 2 NVDA (minimum ${o.prep.minOutText}), router fee ${sdk.formatFixed(o.feeIn, 18)} NVDA to the fee wallet (${((Number(o.feeIn) / 2e18) * 100).toFixed(3)}% of the input)` : "no OpenOcean route ran on the copy");
+    const ke = await runAgg("kyberswap", "buy", "ETH", "0.1");
+    check(ctx, "router: a buy with ETH through an aggregator, no approval, the exact ETH sent", ke && ke.prep.approvals.length === 0 && ke.prep.tx.value === 10n ** 17n && ke.got >= ke.prep.minOut, ke ? `${sdk.formatFixed(ke.got, 18)} NVDA for 0.1 ETH through ${ke.r.viaName}` : "no ETH route ran on the copy");
+    // the whole router, as the site runs it: every venue, the pick, the checks, then the wallet's transactions
+    const full = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000", venues });
+    const fp = full.blocked ? null : await parity.prepareRoute(full, { trader: w.address, slippageBps: 100 });
+    let fullGot = null;
+    if (fp?.ok) {
+      const before = bal(ctx, T.NVDA, w.address);
+      for (const a of fp.approvals) ctx.cast("send", a.to, a.data, "--private-key", w.key, "--rpc-url", ctx.RPC);
+      try {
+        const rc = JSON.parse(ctx.cast("send", fp.tx.to, fp.tx.data, "--value", fp.tx.value.toString(), "--private-key", w.key, "--rpc-url", ctx.RPC, "--json", "--gas-limit", "5000000"));
+        if (rc.status === "0x1") fullGot = bal(ctx, T.NVDA, w.address) - before;
+      } catch {}
+    }
+    check(ctx, "router: every venue quoted, the best route picked, checked, simulated from the wallet and sent", !!fp?.ok && fullGot !== null && fullGot >= fp.minOut && full.options.filter((x) => !x.error).length >= 2, fp ? `${full.options.map((x) => `${x.name} ${x.costBps === null ? x.error : (x.costBps / 100).toFixed(2) + "%"}`).join(", ")}; picked ${full.viaName}, got ${fullGot === null ? "nothing" : sdk.formatFixed(fullGot, 18)} NVDA, simulation ${fp.simulation ? (fp.simulation.exact ? "exact" : "plain call") : "not run"}` : full.blocked);
+    // the real-price floor holds on chain: a route sent with its minimum at the floor reverts once the pool moves
+    // past it. A second wallet buys hard through the same pool first, then the first route lands.
+    const near = await sdk.findBestRoute(client, { side: "buy", stock: nvda, with: "USDG", amount: "200", venues: venues.filter((v) => v.quote === "USDG"), now: chainNow() });
+    const tightBand = Math.ceil(Math.max(0, near.costBps)) + 3;
+    const edge = await sdk.findBestRoute(client, { side: "buy", stock: nvda, with: "USDG", amount: "200", venues: [near.legs[0].venue], now: chainNow(), maxCostBps: tightBand });
+    const floorMin = sdk.routeMinOut(edge, 500);
+    const whale = ctx.wallet("whale");
+    fund(ctx, whale.address, T.USDG, 100_000n * 10n ** 6n);
+    approveRouter(ctx, whale, T.USDG);
+    const push = sdk.buildRouteCalldata({ legs: [{ venue: edge.legs[0].venue, amountIn: 20_000n * 10n ** 6n }], side: "buy", eth: false, stock: nvda.token, minOut: 1n, deadline: BigInt(chainNow() + 900), hopFloor: ctx.hopFloor ?? true });
+    ctx.cast("send", sdk.UNISWAP.universalRouter, push.data, "--private-key", whale.key, "--rpc-url", ctx.RPC, "--gas-limit", "3000000");
+    const late = sdk.buildRouteCalldata({ legs: edge.legs, side: "buy", eth: false, stock: nvda.token, minOut: floorMin, deadline: BigInt(chainNow() + 900), hopFloor: ctx.hopFloor ?? true });
+    let reverted = false;
+    try {
+      const rc = JSON.parse(ctx.cast("send", sdk.UNISWAP.universalRouter, late.data, "--private-key", w.key, "--rpc-url", ctx.RPC, "--json", "--gas-limit", "1500000"));
+      reverted = rc.status !== "0x1";
+    } catch {
+      reverted = true;
+    }
+    check(ctx, "router: the minimum sits at the real-price floor, and a fill past it reverts on chain", sdk.floorHolds(edge, 500) && floorMin === edge.floorOut && reverted, `band ${(tightBand / 100).toFixed(2)}%, minimum ${sdk.formatFixed(floorMin, 18)} NVDA, ${reverted ? "reverted" : "went through"} after a 20,000 USDG buy moved ${edge.legs[0].venue.label}`);
+
     ctx.routerChecked = true;
   },
 };
@@ -428,8 +524,9 @@ export const votes = {
     ctx.rpc("anvil_mine", ["0x1"]);
     check(ctx, "epoch flipped", BigInt(call(ctx, e.PARITY_VOTER, "epochNow()(uint256)")) === epoch + 1n);
     const n0 = bal(ctx, T.NVDA, alice.address);
-    const u0 = bal(ctx, T.USDG, alice.address);
     send(ctx, alice, e.PARITY_DISTRIBUTOR, "claim(uint256,bytes32,address[])", epoch.toString(), ctx.pools.NVDA, `[${T.NVDA},${T.USDG}]`);
+    // the bribe alone: the voter fees just claimed can hold USDG too
+    const u0 = bal(ctx, T.USDG, alice.address);
     send(ctx, alice, e.PARITY_BRIBES, "claim(uint256,bytes32,address[])", epoch.toString(), ctx.pools.NVDA, `[${T.USDG}]`);
     const gotFees = bal(ctx, T.NVDA, alice.address) - n0;
     const gotBribe = bal(ctx, T.USDG, alice.address) - u0;
@@ -576,6 +673,10 @@ export const guard = {
     const r3 = sendData(ctx, b, g.tx.to, g.tx.data);
     const rc3 = await parity.receipt(r3.transactionHash);
     check(ctx, "guard and receipt: NVDA to SPY through USDG", g.ok && g.simulation.fees.length === 2 && bal(ctx, T.SPY, b.address) - spyBefore === g.simulation.amountOut && rc3.hops.length === 2 && rc3.amountOut === g.simulation.amountOutText, `${rc3.amountIn} NVDA for ${rc3.amountOut} SPY; ${g.shield.text}`);
+    // the buys above leave the small NVDA/USDG pool well off the real price; the stages after (vault deposits among
+    // them) need it back near the real price, as a market maker would bring it
+    const left = recentre(ctx, ctx.w.alice, hopFloor);
+    ctx.log(`  NVDA/USDG brought back to ${(left / 100).toFixed(2)}% from the real price for the stages after`);
   },
 };
 
@@ -813,7 +914,7 @@ export const services = {
     }
 
     // the MCP server, over stdio, against the engine and the fork
-    const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC, PARITY_ROUTER: "1" }, join(ctx.ROOT, "packages", "mcp"));
+    const mcp = startProc(ctx, "npx", ["tsx", "src/main.ts"], { PARITY_ENGINE_URL: `http://127.0.0.1:${ENG}/api`, PARITY_RPC_URL: ctx.RPC }, join(ctx.ROOT, "packages", "mcp"));
     let out = "";
     mcp.stdout.on("data", (d) => (out += d));
     const send = (m) => mcp.stdin.write(JSON.stringify(m) + "\n");
@@ -828,7 +929,7 @@ export const services = {
     for (let i = 0; i < 240 && !out.includes('"id":3'); i++) await new Promise((r) => setTimeout(r, 500));
     const rr = out.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 3);
     const route = rr && !rr.result.isError ? JSON.parse(rr.result.content[0].text) : null;
-    check(ctx, "MCP server: best route against the real price on the fork", route && !route.blocked && route.venues.length >= 1 && route.realPrice, route ? `${route.amountOut} for 500 USDG on ${route.route.map((l) => l.pool).join(" and ")}, ${route.vsRealPrice} against the real price` : rr?.result?.content?.[0]?.text);
+    check(ctx, "MCP server: best route against the real price on the fork", route && !route.blocked && route.pick && route.pools.length >= 1 && route.realPrice && route.routes.length >= 2, route ? `${route.pick.amountOut} NVDA for 500 USDG through ${route.pick.name}, ${route.pick.vsRealPrice} against the real price; ${route.routes.map((x) => `${x.name} ${x.cost ?? x.error}`).join(", ")}` : rr?.result?.content?.[0]?.text);
     send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "swap_guard", arguments: { sell: "USDG", buy: "NVDA", amount: "25", trader: ctx.w.alice.address } } });
     for (let i = 0; i < 120 && !out.includes('"id":4'); i++) await new Promise((r) => setTimeout(r, 500));
     const gr = out.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.id === 4);
