@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#how-a-swap-is-priced">Pricing</a> ·
+  <a href="#the-real-price-router">Router</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#contracts">Contracts</a> ·
   <a href="#engine-api">Engine API</a> ·
@@ -86,6 +87,28 @@ holiday, half days and earnings windows, all in New York time with daylight savi
 Feed freshness is measured in **live time**, which skips closed hours, so a Friday close price is still fresh on
 Monday morning and a feed that stops during a live session is caught at once. Full rules in
 [`docs/specs/clock.md`](docs/specs/clock.md).
+
+## The real-price router
+
+Stock tokens trade on many venues on Robinhood Chain, each drifting from the real price on its own. The router quotes
+every Uniswap v2, v3 and v4 pool and every Parity pool that trades the stock directly (sharing the swap between up to
+three pools when that returns at least 0.05% more), and asks the aggregators KyberSwap, OpenOcean and LI.FI, which reach
+the other exchanges (Aero, Ramses, Up, Alandale, Nami, Pancake, Sushi and more) and market makers. Every route is set
+against the real price after every fee, and the one that returns the most is picked.
+
+**The real-price check.** A route that gives up more than 1% against the real price (`ROUTE_BAND_BPS`) is refused,
+and so is any route while the stock's price feed is out of date or the stock is paused. The minimum out of the route
+that is sent never sits below what the amount fetches at the real price less 1%, so a fill outside the band reverts on
+chain. Before a wallet opens, the exact transaction is simulated from the trader's address and the contract it calls is
+checked against the venue's own.
+
+| | |
+|---|---|
+| Router fee | 0.10% (`ROUTER_FEE_BIPS` in `packages/sdk/src/bestroute.ts`), in the same transaction, through each venue's own fee setting |
+| Contracts | none new: Uniswap's Universal Router 2.1.2 and Permit2, and each aggregator's own contract |
+| Where | `/route` on the site, `GET /api/route` on the engine, `bestRoute` and `prepareRoute` in the SDK, `best_route` and `prepare_route` in the MCP server |
+
+How it works, the fee per venue and what was measured: [`docs/specs/router.md`](docs/specs/router.md).
 
 ## The price board
 
@@ -204,6 +227,7 @@ API. All routes are `GET`.
 | `/api/account/:address` | One wallet's positions, lock, votes and claimable rewards |
 | `/api/board` | Every listed stock's real price and how far above or below it each pool trades now, with its depth |
 | `/api/venues?stock=NVDA` | The pools that trade one stock, deepest first |
+| `/api/route?side=buy&stock=NVDA&with=USDG&amount=1000` | The router: every route against the real price, the pick, the band and any refusal |
 | `/api/status` | Indexer height, feed ages, keeper health, queued timelock calls |
 | `/api/stream` | Server-sent events for swaps, fees and session changes |
 
@@ -223,8 +247,9 @@ console.log(pipsToPercent(fee.total));
 import { Parity } from "parity-sdk";
 
 const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
-route.venues;   // every pool: amount out, effective price, distance from the real price
-const tx = parity.prepareBestRoute(route, { slippageBps: 50 }); // unsigned, for the trader's wallet
+const route = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000" });
+route.options;  // every route: amount out after every fee, distance from the real price, inside the band or not
+const ready = await parity.prepareRoute(route, { trader, slippageBps: 50 }); // checked, simulated, unsigned
 ```
 
 `parity-sdk` holds the same market clock and fee function as the contracts, plus quotes, swap and liquidity
@@ -256,6 +281,7 @@ unsigned for the user's own wallet.
 | `fee_model` | The fee a swap would pay right now, part by part |
 | `quote`, `prepare_swap` | A quote, then an unsigned swap transaction |
 | `swap_guard` | A swap checked before signing: the checks, the fee and why, the simulated amount, the fault fee shield |
+| `best_route`, `prepare_route` | Every route on the chain against the real price and the pick, then the checked, unsigned transactions |
 | `price_gap_board` | Each stock's real price and how far above or below it every pool trades now |
 | `practice_swap`, `practice_balance` | Try a swap with practice funds |
 | `kept_for_lps`, `gap_replay` | What stale-price traders paid LPs, and a replay of a market closure |
