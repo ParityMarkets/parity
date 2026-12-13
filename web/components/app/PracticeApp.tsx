@@ -51,6 +51,13 @@ export function PracticeApp() {
     setTick((t) => t + 1);
   };
 
+  // the buy side never holds what is sold: selling the token the buy side held moves the buy side to USDG (or to a
+  // stock when USDG is sold), so the label and the swap always agree
+  const pickSell = (next: string) => {
+    setSell(next);
+    if (next === buy) setBuy(next === "USDG" ? symbols.find((s) => s !== "USDG") ?? "NVDA" : "USDG");
+  };
+
   const go = () => {
     try {
       const f = p.fill({ sell, buy, amount }, market);
@@ -83,7 +90,7 @@ export function PracticeApp() {
             <div className="label"><span>Sell</span><span>Balance {bal[sell] ? price(bal[sell]) : "0"}</span></div>
             <div className="leg-row">
               <input inputMode="decimal" placeholder="0" value={amount} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setAmount(e.target.value)} aria-label="Amount to sell" />
-              <select className="select" value={sell} onChange={(e) => setSell(e.target.value)} aria-label="Sell">
+              <select className="select" value={sell} onChange={(e) => pickSell(e.target.value)} aria-label="Sell">
                 {symbols.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
