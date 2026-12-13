@@ -81,6 +81,8 @@ export function startApi(port: number, host: string, opts: ApiOptions, stream: S
         if (out === undefined) return send(404, { error: "not found" });
         return send(200, out);
       } catch (e) {
+        const status = (e as { status?: unknown })?.status;
+        if (typeof status === "number" && status >= 400 && status < 500) return send(status, { error: (e as Error).message });
         return send(500, { error: "engine error", detail: String((e as Error).message).slice(0, 200) });
       }
     }

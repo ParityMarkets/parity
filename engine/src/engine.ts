@@ -18,6 +18,7 @@ import { Votes } from "./votes.js";
 import { FeedHistory } from "./kept/history.js";
 import { KeptLedger, RANGES, type Range } from "./kept/ledger.js";
 import { VenueBook, V4_FIRST_BLOCK } from "./venues.js";
+import { RouteDesk } from "./route.js";
 import { recordChecks, uptime, CHECK_EVERY_S } from "./uptime.js";
 import { receiptOf } from "./receipt.js";
 
@@ -45,6 +46,7 @@ export class Engine {
   history: FeedHistory;
   kept: KeptLedger;
   venues: VenueBook;
+  router: RouteDesk;
   startedAt = Math.floor(Date.now() / 1000);
   lastIndexedAt: number | null = null;
   private timers: NodeJS.Timeout[] = [];
@@ -81,6 +83,7 @@ export class Engine {
     this.kept = new KeptLedger(this.db, this.history, this.cfg.contracts.hook, chainNow);
     this.extraState.push(() => ({ kept: this.kept.headline() }));
     this.venues = new VenueBook(this.db, this.client, () => this.cfg.contracts.hook, () => this.live.readings, () => ({ at: chainNow(), block: this.live.chainBlock }), this.cfg.venuesFromBlock ?? V4_FIRST_BLOCK, this.cfg.venueStocks);
+    this.router = new RouteDesk({ client: this.client, venues: (s) => this.venues.forRouter(s) });
   }
 
   earnings() {
@@ -149,6 +152,7 @@ export class Engine {
       [new RegExp(`^/api/receipt/${id}$`), (_r, _u, m) => ({ receipt: receiptOf(this.db, this.cfg.contracts.hook, m[1]!.toLowerCase()) })],
       [/^\/api\/board$/, () => this.venues.board ?? { at: null, block: null, session: null, minDepthUsd: null, venuesTracked: 0, rows: [] }],
       [/^\/api\/venues$/, (_r, u) => this.venues.forRouter(u.searchParams.get("stock") ?? "")],
+      [/^\/api\/route$/, (_r, u) => this.router.answer(u)],
       [/^\/api\/account\/(0x[0-9a-fA-F]{40})$/, (_r, _u, m) => accountView(this.db, this.client, this.live, m[1]!.toLowerCase(), this.accountParts)],
       ...this.extraRoutes,
     ];
