@@ -19,23 +19,25 @@ export default function RoadmapPage() {
         <div className="page-head">
           <div className="kicker mono"><b>Roadmap</b><i></i>Ten phases, forty steps</div>
           <h1>Where Parity goes next.</h1>
-          <p className="sub">Ten phases of building, each in four steps. Every phase starts from something Parity already runs on chain: the hook, the market clock, the price board, the vaults, the SDK and the MCP server.</p>
+          <p className="sub">Ten phases of building, each in four steps. Every phase starts from something Parity already runs on chain: the hook, the market clock, the price board, the vaults, the SDK and the MCP server. Phase 01, the smart router, is live.</p>
         </div>
 
         <ol className="rm-index" aria-label="The ten phases">
           {ROADMAP.map((p) => (
-            <li key={p.n}><a href={`#phase-${p.n}`}><span className="mono">{p.n}</span>{p.title}</a></li>
+            <li key={p.n}><a href={`#phase-${p.n}`}><span className="mono">{p.n}</span>{p.title}{p.live ? <em className="rm-tag mono">Live</em> : null}</a></li>
           ))}
         </ol>
 
         <div className="rm">
           {ROADMAP.map((p) => (
-            <section className="rm-phase" id={`phase-${p.n}`} key={p.n} data-r="">
+            <section className={`rm-phase${p.live ? " live" : ""}`} id={`phase-${p.n}`} key={p.n} data-r="" data-live={p.live ? "" : undefined}>
               <div className="rm-head">
                 <span className="rm-n">{p.n}</span>
                 <div>
+                  {p.live ? <span className="rm-live mono">Live since {p.live.since}</span> : null}
                   <h2>{p.title}</h2>
                   <p>{p.line}</p>
+                  {p.live ? <Link className="btn-t rm-go" href={p.live.href}>{p.live.label} <Arrow /></Link> : null}
                 </div>
               </div>
               <ol className="rm-steps">

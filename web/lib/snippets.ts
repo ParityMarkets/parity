@@ -45,17 +45,21 @@ export const ROUTE = `import { Parity } from "parity-sdk";
 
 const parity = new Parity({ engineUrl: "https://paritymarket.fun/api/engine" });
 
-// every pool that trades NVDA against USDG, each set against the real price, and the best route
+// every venue on Robinhood Chain for 1,000 USDG of NVDA, each route against the real price
 const route = await parity.bestRoute({ side: "buy", stock: "NVDA", with: "USDG", amount: "1000" });
-route.real?.price;  // the real price, USDG per NVDA
-route.venues;       // each pool: amount out, effective price, vsRealBps (above the real price is positive)
-route.legs;         // the pick: one pool, or a split when that clearly gives more
-route.amountOutText; // after the 0.10% router fee
-route.blocked;      // why it must not be sent, or null
+route.real?.price;    // the real price, USDG per NVDA
+route.options;        // Uniswap and Parity pools directly, KyberSwap, OpenOcean, LI.FI: amount out after every fee,
+                      // vsRealBps, costBps, inBand, the exchanges each one goes through
+route.via;            // the pick: "direct" | "kyberswap" | "openocean" | "lifi"
+route.amountOutText;  // after every fee, the 0.10% router fee included
+route.blocked;        // why it is refused (more than 1% from the real price, a stale feed, a paused stock), or null
 
-const approvals = await parity.approvals(trader, route.sell.token, route.amountIn); // none when paying with ETH
-const swap = parity.prepareBestRoute(route, { slippageBps: 50 }); // one Universal Router call
-// send approvals, then swap, from the trader's wallet`;
+// the transactions for the trader's wallet, checked and simulated from its address first
+const ready = await parity.prepareRoute(route, { trader, slippageBps: 50 });
+ready.ok;             // false: do not open the wallet; ready.reason says why
+ready.checks;         // real price, stock, band, contract, funds, simulation
+ready.minOut;         // never below the real price less 1%, so a fill outside the band reverts
+// send ready.approvals, then ready.tx, from the trader's wallet`;
 
 export const CLOCK = `import { readClock, computeFee } from "parity-sdk";
 
@@ -104,6 +108,12 @@ export const TOOLS: [string, string][] = [
   ["listed_tokens", "The real tokens Parity accepts, with verified addresses."],
 ];
 
+/** The router's tools, listed once npm has the release that carries them. */
+export const ROUTER_TOOLS: [string, string][] = [
+  ["best_route", "Every route on Robinhood Chain for a stock against USDG or ETH (Uniswap and Parity pools directly, KyberSwap, OpenOcean and LI.FI), each against the real price after every fee, the pick, and any refusal."],
+  ["prepare_route", "The best route made ready for a wallet: checks, the exact transaction simulated from the trader's address, a minimum never below the real price less 1%, and the unsigned transactions."],
+];
+
 export const ROUTES: [string, string][] = [
   ["GET /api/state", "Everything the site shows: clock, pools, assets, recent swaps, epoch, vaults, contracts, 24 h totals."],
   ["GET /api/pools", "Every pool with real price, pool price, gap and the fee each way now."],
@@ -116,6 +126,7 @@ export const ROUTES: [string, string][] = [
   ["GET /api/pools/:id/gaps/:date", "One closure, by the New York date of its close: the real price at the close and the open, the pool's drift, every swap, the kept total, the gap at the open and the time back within the band."],
   ["GET /api/board", "The price board: every listed stock's real price and how far above or below it each pool on Robinhood Chain trades now, with its depth within 2%, widest gaps first, and the time of the reading. Refreshed every 30 seconds."],
   ["GET /api/venues?stock=NVDA", "The pools that trade a stock: Uniswap v2, v3 and v4, Parity, and the other exchanges, each with its key and depth, deepest first."],
+  ["GET /api/route?side=buy&stock=NVDA&with=USDG&amount=1000", "The router's answer: the real price, every route (Uniswap and Parity pools directly, KyberSwap, OpenOcean, LI.FI) with what it returns after every fee and its distance from the real price, the pick, the 1% real-price band and any refusal. Read only; amount is what you sell."],
   ["GET /api/tape", "The last 100 rate tape ticks."],
   ["GET /api/stream", "Server-sent events: a tick whenever a pool's gap or fee changes, and a state event on each refresh."],
   ["GET /api/clock", "The market clock now."],

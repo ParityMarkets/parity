@@ -6,6 +6,8 @@ export interface Phase {
   title: string;
   line: string;
   steps: string[];
+  /** a phase that is built and running, the day it went live, and where to see it */
+  live?: { since: string; href: string; label: string };
 }
 
 export const ROADMAP: Phase[] = [
@@ -13,6 +15,7 @@ export const ROADMAP: Phase[] = [
     n: "01",
     title: "Smart router live",
     line: "Every swap checked against every venue on Robinhood Chain, filled where it is closest to the real price.",
+    live: { since: "13 December 2026", href: "/route", label: "Open the router" },
     steps: [
       "Connect every venue on Robinhood Chain: Uniswap v4, the other DEXs and the aggregators",
       "Split routing, so one swap can fill across several pools at the best combined price",

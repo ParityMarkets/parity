@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Arrow } from "../Icons";
 import { Empty, Loading } from "../PageHead";
 import { compactUsd, gapText, price } from "@/lib/format";
 import type { Board, BoardRow, BoardVenue } from "@/lib/types";
@@ -39,6 +41,7 @@ function Row({ row, open }: { row: BoardRow; open: boolean }) {
         <span className="gb-real num" data-l="Real price">{price(row.realPrice)}<small>USDG</small></span>
         <Strip row={row} />
         <span className={`gb-wide num${widest && widest.gapBps > 0 ? " up" : ""}`} data-l="Widest">{widest ? gapText(widest.gapBps) : "-"}<small>{row.venues.length} {row.venues.length === 1 ? "pool" : "pools"}</small></span>
+        <Link className="gb-go" href={`/route?stock=${row.symbol}`} onClick={(e) => e.stopPropagation()} aria-label={`Route ${row.symbol}`}>Route <Arrow /></Link>
       </summary>
       <div className="tbl-wrap gb-pools">
         <table className="tbl stack">

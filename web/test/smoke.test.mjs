@@ -49,7 +49,7 @@ const get = async (p) => {
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
 
 const POOL = "/pools/0x" + "ab".repeat(32);
-const PAGES = ["/", "/app", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/clock", "/docs/contracts", "/docs/sdk", "/docs/mcp", "/docs/api", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/regions"];
+const PAGES = ["/", "/app", "/route", "/board", "/pools", POOL, POOL + "/gaps", POOL + "/gaps/2026-12-11", "/vote", "/tape", "/practice", "/portfolio", "/lp", "/status", "/docs", "/docs/fee", "/docs/clock", "/docs/contracts", "/docs/sdk", "/docs/mcp", "/docs/api", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/regions"];
 // each homepage section and the page that tells it in full: [route, homepage section id, words of its page head]
 const SITE_PAGES = [
   ["/problem", "problem", "The token trades all week"],
@@ -101,7 +101,7 @@ test("the header links point to the pages, and the open page is marked", async (
   }
   // the app keeps its own sections in the header
   const app = block((await get("/pools")).html, '<nav class="nav"');
-  assert.deepEqual(hrefs(app), ["/app", "/board", "/pools", "/vote", "/tape", "/practice", "/portfolio", "/docs"]);
+  assert.deepEqual(hrefs(app), ["/app", "/route", "/board", "/pools", "/vote", "/tape", "/practice", "/portfolio", "/docs"]);
 });
 
 test("every site page has its own head, share card, links onward, closing call and footer entry", async () => {
@@ -199,7 +199,7 @@ test("the uptime history passes through the site", async () => {
 test("the roadmap shows ten phases of four steps, linked from the header and the footer", async () => {
   const { status, html } = await get("/roadmap");
   assert.equal(status, 200);
-  assert.equal((html.match(/class="rm-phase"/g) || []).length, 10, "ten phases");
+  assert.equal((html.match(/class="rm-phase(?: live)?"/g) || []).length, 10, "ten phases");
   assert.equal((html.match(/<ol class="rm-steps">([\s\S]*?)<\/ol>/g) || []).map((o) => (o.match(/<li/g) || []).length).join(","), Array(10).fill(4).join(","), "four steps each");
   assert.ok(block(html, '<nav class="nav"').includes('href="/roadmap"'), "the header links the roadmap");
   assert.ok((await get("/")).html.slice((await get("/")).html.indexOf("<footer")).includes('href="/roadmap"'), "the footer links the roadmap");
@@ -304,8 +304,8 @@ test("the receipt passes through the engine proxy, and the docs name the guard",
   assert.match(sdk, /a swap signed at the normal fee reverts if the fault fee starts before it lands/);
 });
 
-test("the price board is in the app's nav, the footer and the engine proxy", async () => {
-  for (const p of ["/board"]) {
+test("the price board and the router are in the app's nav, the footer and the engine proxy", async () => {
+  for (const p of ["/route", "/board"]) {
     const { html } = await get(p);
     const nav = block(html, '<nav class="nav"');
     assert.ok(new RegExp(`<a [^>]*class="on"[^>]*href="${p}"|<a [^>]*href="${p}"[^>]*class="on"`).test(nav), `${p} is marked in the nav`);
@@ -316,6 +316,27 @@ test("the price board is in the app's nav, the footer and the engine proxy", asy
   const b = await (await fetch(SITE_URL + "/api/engine/board")).json();
   assert.equal(b.rows[0].symbol, "NVDA");
   assert.equal((await fetch(SITE_URL + "/api/engine/venues?stock=NVDA")).status, 200);
+  const r = await (await fetch(SITE_URL + "/api/engine/route?side=buy&stock=NVDA&amount=1000")).json();
+  assert.equal(r.pick.via, "kyberswap");
+  // the board leads into the router
+  const board = (await get("/board")).html;
+  assert.ok(board.slice(board.indexOf("<main"), board.indexOf("</main>")).includes('href="/route"'));
+});
+
+test("phase 01 is live on the roadmap, and the docs show the router without promising an unpublished release", async () => {
+  const rm = seen((await get("/roadmap")).html);
+  assert.match(rm, /Live since 13 December 2026/);
+  assert.match(rm, /Open the router/);
+  assert.equal((rm.match(/Live since/g) || []).length, 1, "only phase 01 is live");
+  const api = seen((await get("/docs/api")).html);
+  assert.match(api, /GET \/api\/route\?side=buy&stock=NVDA&with=USDG&amount=1000/);
+  for (const p of ["/docs/sdk", "/docs/mcp", "/builders"]) {
+    const t = seen((await get(p)).html);
+    assert.ok(!/0\.4\.0|@0\.\d/.test(t), `${p} names a version`);
+  }
+  const route = seen((await get("/route")).html);
+  assert.match(route, /Every venue, against the real price\./);
+  assert.ok(!/chainl[i]nk|90%|split of the fee/i.test(route));
 });
 
 test("the phone menu and theme pre-paint script are present", async () => {

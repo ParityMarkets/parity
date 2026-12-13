@@ -141,6 +141,7 @@ export function startStub(port = 0) {
     if (url.pathname === "/api/tape") return json({ ticks: [] });
     if (url.pathname === "/api/board") return json(BOARD);
     if (url.pathname === "/api/venues") return json([]);
+    if (url.pathname === "/api/route") return json({ side: "buy", stock: "NVDA", with: "USDG", realPrice: { price: "130", unit: "USDG per NVDA", source: "feed", updatedAt: NOW - 60, fresh: true, paused: false }, band: { maxCostPct: "1.00", floorOut: "7.6153" }, pick: { via: "kyberswap", name: "KyberSwap", amountOut: "7.6812" }, routes: [], pools: [], directRoute: [], split: false, exchanges: [], blocked: null, quotedAt: NOW });
     if (url.pathname === "/api/lp") {
       const w = { lpFeesUsd: "25.2", gapFeesUsd: "3.36", guardFeesUsd: "0", volumeUsd: "48000", swaps: 12, staleSwaps: 2 };
       return json({ pools: [{ poolId: POOL_ID, pair: "NVDA/USDG", liquidity: "1000000", tvlUsd: "250000", vault: null, day: w, week: w, all: w }] });

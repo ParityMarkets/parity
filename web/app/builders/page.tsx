@@ -6,9 +6,10 @@ import { Arrow } from "@/components/Icons";
 import { Builders } from "@/components/home/Builders";
 import { Act, Code, Col, Fact, Facts, Part, SitePageFrame } from "@/components/site/Frame";
 import { pageMeta } from "@/lib/site";
-import { CLOCK, CONFIG, PRACTICE, QUOTE, ROUTES, SSE, TOOLS } from "@/lib/snippets";
+import { CLOCK, CONFIG, PRACTICE, QUOTE, ROUTER_TOOLS, ROUTES, SSE, TOOLS } from "@/lib/snippets";
+import { routerOnNpm } from "@/lib/npm";
 
-const DESCRIPTION = `Build on Parity: a TypeScript SDK with the market clock and the fee formula, an MCP server with ${TOOLS.length} tools for AI agents, a JSON API with ${ROUTES.length} endpoints and a live rate tape. With code from the docs.`;
+const DESCRIPTION = `Build on Parity: a TypeScript SDK with the market clock and the fee formula, an MCP server with tools for AI agents, a JSON API with ${ROUTES.length} endpoints and a live rate tape. With code from the docs.`;
 export const metadata: Metadata = pageMeta("/builders", "For builders", DESCRIPTION);
 
 const pick = (names: string[]) => names.map((n) => ROUTES.find(([r]) => r === n)!);
@@ -22,7 +23,11 @@ const SHORT: Record<string, string> = {
   "GET /api/stream": "Server-sent events: a tick whenever a pool's gap or fee changes.",
 };
 
-export default function BuildersPage() {
+export const revalidate = 600;
+
+export default async function BuildersPage() {
+  const npm = await routerOnNpm();
+  const toolCount = TOOLS.length + (npm.mcp ? ROUTER_TOOLS.length : 0);
   return (
     <SitePageFrame
       href="/builders"
@@ -35,7 +40,7 @@ export default function BuildersPage() {
       <Col>
         <div className="stats">
           <div className="stat"><span>SDK</span><b className="w">TypeScript</b><small>The clock and the fee, as on chain</small></div>
-          <div className="stat"><span>MCP tools</span><b>{TOOLS.length}</b><small>For AI agents, no keys held</small></div>
+          <div className="stat"><span>MCP tools</span><b>{toolCount}</b><small>For AI agents, no keys held</small></div>
           <div className="stat"><span>API endpoints</span><b>{ROUTES.length}</b><small>JSON over GET, and a stream</small></div>
           <div className="stat"><span>Chain</span><b>{CHAIN_ID}</b><small>Robinhood Chain</small></div>
         </div>
@@ -59,7 +64,7 @@ export default function BuildersPage() {
               {TOOLS.slice(0, 5).map(([n, d]) => <Fact key={n} name={<code>{n}</code>}>{d}</Fact>)}
             </Facts>
           </div>
-          <p className="more-line"><Link className="btn-t" href="/docs/mcp">All {TOOLS.length} tools <Arrow /></Link></p>
+          <p className="more-line"><Link className="btn-t" href="/docs/mcp">All {toolCount} tools <Arrow /></Link></p>
         </Part>
 
         <Part n="04" k="API" title="What the engine indexes, as JSON." sub="The engine follows Robinhood Chain and serves what it knows. Every endpoint is a GET, open to any origin. Rates are in pips, where 1,000,000 is 100%, and amounts are decimal strings.">
